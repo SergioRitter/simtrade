@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gráfico Trading - Velas de 30s</title>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    #chart-container {
+      width: 100%;
+      max-width: 1100px;
+      height: 75vh;
+      min-height: 320px;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #1e293b;
+    }
+
+    /* Ajustes específicos para telas menores (smartphones) */
+    @media (max-width: 600px) {
+      body {
+        padding: 8px;
+      }
+      #chart-container {
+        height: 65vh;
+        min-height: 280px;
+        border-radius: 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="chart-container"></div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const container = document.getElementById('chart-container');
+
+      // 1. Inicializa o gráfico com autoSize ativado
+      const chart = LightweightCharts.createChart(container, {
+        autoSize: true,
+        layout: {
+          background: { color: '#1e293b' },
+          textColor: '#cbd5e1',
+        },
+        grid: {
+          vertLines: { color: '#334155' },
+          horzLines: { color: '#334155' },
+        },
+        crosshair: {
+          mode: LightweightCharts.CrosshairMode.Normal,
+        },
+        timeScale: {
+          timeVisible: true,
+          secondsVisible: true,
+        },
+      });
+
+      // 2. Adiciona a série de Candlesticks
+      const candleSeries = chart.addCandlestickSeries({
+        upColor: '#22c55e',
+        downColor: '#ef4444',
+        borderVisible: false,
+        wickUpColor: '#22c55e',
+        wickDownColor: '#ef4444',
+      });
+
+      // 3. Gera histórico inicial de 30 velas (intervalo de 30 segundos)
+      const INTERVALO_VELA = 30;
+      const agoraAlinhado = Math.floor(Date.now() / 1000 / INTERVALO_VELA) * INTERVALO_VELA;
+      let tempoVela = agoraAlinhado - (INTERVALO_VELA * 29);
+      let ultimoPreco = 100.0;
+      const dadosIniciais = [];
+
+      for (let i = 0; i < 30; i++) {
+        const open = ultimoPreco;
+        const close = Number((open + (Math.random() - 0.5) * 2).toFixed(2));
+        const high = Number((Math.max(open, close) + Math.random() * 0.8).toFixed(2));
+        const low = Number((Math.min(open, close) - Math.random() * 0.8).toFixed(2));
+        
+        dadosIniciais.push({ time: tempoVela, open, high, low, close });
+        ultimoPreco = close;
+        tempoVela += INTERVALO_VELA;
+      }
+      
+      candleSeries.setData(dadosIniciais);
+
+      // 4. Simulação em tempo real (nova vela a cada 30 segundos)
+      let velaAtual = dadosIniciais[dadosIniciais.length - 1];
+
+      setInterval(() => {
+        const agora = Math.floor(Date.now() / 1000);
+        const variacao = (Math.random() - 0.5) * 0.6;
+        ultimoPreco = Number((ultimoPreco + variacao).toFixed(2));
+
+        // Cria nova vela a cada 30 segundos
+        if (agora >= velaAtual.time + INTERVALO_VELA) {
+          const novoTempo = Math.floor(agora / INTERVALO_VELA) * INTERVALO_VELA;
+          velaAtual = {
+            time: novoTempo,
+            open: ultimoPreco,
+            high: ultimoPreco,
+            low: ultimoPreco,
+            close: ultimoPreco,
+          };
+        } else {
+          // Atualiza a vela atual
+          velaAtual = {
+            time: velaAtual.time,
+            open: velaAtual.open,
+            high: Math.max(velaAtual.high, ultimoPreco),
+            low: Math.min(velaAtual.low, ultimoPreco),
+            close: ultimoPreco,
+          };
+        }
+        
+        candleSeries.update(velaAtual);
+      }, 1000);
+    });
+  </script>
+</body>
+</html>
