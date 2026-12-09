@@ -27,10 +27,10 @@
       max-width: 1100px;
       height: 75vh;
       min-height: 320px;
-      border: 1px solid #334155;
-      border-radius: 6px;
+      border: none;
+      border-radius: 0;
       overflow: hidden;
-      background: #1e293b;
+      background: #0f172a;
     }
 
     /* Ajustes específicos para telas menores (smartphones) */
@@ -58,39 +58,46 @@
       const chart = LightweightCharts.createChart(container, {
         autoSize: true,
         layout: {
-          background: { color: '#1e293b' },
+          background: { color: '#0f172a' },
           textColor: '#cbd5e1',
         },
         grid: {
-          vertLines: { color: '#334155' },
-          horzLines: { color: '#334155' },
+          vertLines: { visible: false },
+          horzLines: { visible: false },
         },
         crosshair: {
           mode: LightweightCharts.CrosshairMode.Normal,
         },
+		rightPriceScale: {
+          visible: true,
+        },
+        leftPriceScale: {
+          visible: false,
+        },
         timeScale: {
           timeVisible: true,
           secondsVisible: true,
+          rightOffset: 0,
         },
       });
 
       // 2. Adiciona a série de Candlesticks
       const candleSeries = chart.addCandlestickSeries({
-        upColor: '#22c55e',
-        downColor: '#ef4444',
+        upColor: 'rgb(0, 191, 255)',
+        downColor: 'rgb(255, 0, 0)',
         borderVisible: false,
-        wickUpColor: '#22c55e',
-        wickDownColor: '#ef4444',
+        wickUpColor: 'rgb(0, 191, 255)',
+        wickDownColor: 'rgb(255, 0, 0)',
       });
 
-      // 3. Gera histórico inicial de 30 velas (intervalo de 30 segundos)
+      // 3. Gera histórico inicial de 100 velas (intervalo de 30 segundos)
       const INTERVALO_VELA = 30;
       const agoraAlinhado = Math.floor(Date.now() / 1000 / INTERVALO_VELA) * INTERVALO_VELA;
-      let tempoVela = agoraAlinhado - (INTERVALO_VELA * 29);
+      let tempoVela = agoraAlinhado - (INTERVALO_VELA * 99);
       let ultimoPreco = 100.0;
       const dadosIniciais = [];
 
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 100; i++) {
         const open = ultimoPreco;
         const close = Number((open + (Math.random() - 0.5) * 2).toFixed(2));
         const high = Number((Math.max(open, close) + Math.random() * 0.8).toFixed(2));
@@ -102,6 +109,7 @@
       }
       
       candleSeries.setData(dadosIniciais);
+      chart.timeScale().fitContent();
 
       // 4. Simulação em tempo real (nova vela a cada 30 segundos)
       let velaAtual = dadosIniciais[dadosIniciais.length - 1];
