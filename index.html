@@ -3,275 +3,359 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>SimTrading v12</title>
+  <title>SimTrading v14</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-    html, body {
-      height: 100%;
-    }
-    body {
-      background: #0f172a;
-      color: #e2e8f0;
-      font-family: system-ui, sans-serif;
-      overflow: hidden;
-    }
-    #layout {
-      display: flex;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
-    }
-    #chart-area {
-      display: flex;
-      min-width: 0;
-      min-height: 0;
-      background: #0f172a;
-    }
-    #chart-container {
-      width: 100%;
-      height: 100%;
-      flex: 1;
-      min-width: 0;
-      min-height: 0;
-      overflow: hidden;
-      background: #0f172a;
-    }
-    /* Faixas / painel reservados - placeholder visual */
-    .faixa, #side-panel {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 12px;
-      text-align: center;
-      background: #16213a;
-      color: #94a3b8;
-      font-size: 12px;
-      line-height: 1.4;
-    }
-    .faixa strong, #side-panel strong {
-      color: #e2e8f0;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .faixa span, #side-panel span {
-      border: 1px dashed #334155;
-      border-radius: 8px;
-      padding: 6px 10px;
-    }
-    #side-panel {
-      border-left: 1px solid #1e293b;
-    }
-    #top-bar {
-      border-bottom: 1px solid #1e293b;
-    }
-    #bottom-bar {
-      border-top: 1px solid #1e293b;
-    }
-
-    /* ============ HORIZONTAL ============
-       Desktop + tablet horizontal + smartphone horizontal
-       Lado a lado: grafico 80% | painel 20% */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body { background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; overflow: hidden; }
+    #layout { display: flex; width: 100%; height: 100vh; height: 100dvh; }
+    #chart-area { display: flex; min-width: 0; min-height: 0; background: #0f172a; }
+    #chart-container { width: 100%; height: 100%; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: #0f172a; position: relative; touch-action: none; }
+    .faixa, #side-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; text-align: center; background: #16213a; color: #94a3b8; font-size: 12px; line-height: 1.4; }
+    .faixa strong, #side-panel strong { color: #e2e8f0; font-size: 13px; font-weight: 600; }
+    .faixa span, #side-panel span { border: 1px dashed #334155; border-radius: 8px; padding: 6px 10px; }
+    #side-panel { border-left: 1px solid #1e293b; }
+    #top-bar { border-bottom: 1px solid #1e293b; }
+    #bottom-bar { border-top: 1px solid #1e293b; }
     @media (orientation: landscape) {
-      #layout {
-        flex-direction: row;
-      }
-      #chart-area {
-        flex: 0 0 80%;
-        width: 80%;
-        height: 100%;
-      }
-      #side-panel {
-        flex: 0 0 20%;
-        width: 20%;
-        height: 100%;
-        display: flex;
-      }
-      #top-bar, #bottom-bar {
-        display: none;
-      }
+      #layout { flex-direction: row; }
+      #chart-area { flex: 0 0 80%; width: 80%; height: 100%; }
+      #side-panel { flex: 0 0 20%; width: 20%; height: 100%; display: flex; }
+      #top-bar, #bottom-bar { display: none; }
+    }
+    @media (orientation: portrait) {
+      #layout { flex-direction: column; }
+      #top-bar, #bottom-bar { flex: 0 0 10%; height: 10%; width: 100%; display: flex; }
+      #chart-area { flex: 0 0 80%; height: 80%; width: 100%; }
+      #side-panel { display: none; }
     }
 
-    /* ============ VERTICAL ============
-       Smartphone vertical + tablet vertical
-       Coluna: faixa 10% | grafico 80% | faixa 10% */
-    @media (orientation: portrait) {
-      #layout {
-        flex-direction: column;
-      }
-      #top-bar, #bottom-bar {
-        flex: 0 0 10%;
-        height: 10%;
-        width: 100%;
-        display: flex;
-      }
-      #chart-area {
-        flex: 0 0 80%;
-        height: 80%;
-        width: 100%;
-      }
-      #side-panel {
-        display: none;
-      }
-    }
+    /* ===== ORDENS / PRÉVIA ===== */
+    #orders-layer, #preview-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
+    #preview-layer { z-index: 20; }
+
+    .order-line { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; }
+    .order-line-bar { position: absolute; left: 0; right: 0; top: -1px; height: 2px; }
+    .order-left { position: absolute; left: 10px; top: -13px; display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+    .order-badge { color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+    .order-close { width: 24px; height: 24px; background: #b91c1c; color: #fff; border: 1px solid #fecaca; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 800; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0; }
+    .order-close:active { background: #7f1d1d; }
+    .order-price-label { position: absolute; right: 0; top: -13px; color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px 4px 14px; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 4px rgba(0,0,0,.35); clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); }
+    .order-handle { position: absolute; left: 50%; top: -7px; width: 14px; height: 14px; margin-left: -7px; background: #2563eb; border: 2px solid #fff; border-radius: 50%; cursor: grab; pointer-events: auto; box-shadow: 0 1px 4px rgba(0,0,0,.55); touch-action: none; }
+    .order-handle:active { cursor: grabbing; }
+
+    .preview-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed #94a3b8; pointer-events: none; }
+    .preview-price { position: absolute; right: 0; top: -13px; background: #64748b; color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px 4px 14px; white-space: nowrap; clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); }
+    .preview-actions { position: absolute; display: flex; gap: 8px; pointer-events: auto; transform: translate(-50%, -140%); }
+    .preview-btn { padding: 9px 16px; border: none; border-radius: 6px; font-weight: 800; font-size: 13px; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+    .preview-btn.buy { background: #16a34a; }
+    .preview-btn.sell { background: #dc2626; }
+    .preview-btn:active { filter: brightness(1.15); }
+
+    .exec-marker { position: absolute; width: 0; height: 0; pointer-events: none; }
+    .exec-marker.buy { border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+    .exec-marker.sell { border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
   </style>
 </head>
 <body>
-
   <div id="layout">
-    <!-- So aparece na vertical -->
-    <div id="top-bar" class="faixa">
-      <strong>Faixa superior &middot; 10%</strong>
-      <span>Reservado para futuras funcionalidades</span>
-    </div>
-
-    <main id="chart-area">
-      <div id="chart-container"></div>
-    </main>
-
-    <!-- So aparece na horizontal -->
-    <aside id="side-panel">
-      <strong>Painel lateral &middot; 20%</strong>
-      <span>Reservado para<br>futuras funcionalidades</span>
-    </aside>
-
-    <!-- So aparece na vertical -->
-    <div id="bottom-bar" class="faixa">
-      <strong>Faixa inferior &middot; 10%</strong>
-      <span>Reservado para futuras funcionalidades</span>
-    </div>
+    <div id="top-bar" class="faixa"><strong>Faixa superior &middot; 10%</strong><span>Reservado para futuras funcionalidades</span></div>
+    <main id="chart-area"><div id="chart-container"></div></main>
+    <aside id="side-panel"><strong>Painel lateral &middot; 20%</strong><span>Reservado para<br>futuras funcionalidades</span></aside>
+    <div id="bottom-bar" class="faixa"><strong>Faixa inferior &middot; 10%</strong><span>Reservado para futuras funcionalidades</span></div>
   </div>
-
   <script>
     window.addEventListener('DOMContentLoaded', () => {
       const container = document.getElementById('chart-container');
-
-      // 1. Inicializa o gráfico com autoSize ativado
       const chart = LightweightCharts.createChart(container, {
         autoSize: true,
-        layout: {
-          background: { color: 'rgb(15, 23, 42)' },
-          textColor: 'rgb(203, 213, 225)',
-        },
-        grid: {
-          vertLines: { visible: false },
-          horzLines: { visible: false },
-        },
-        crosshair: {
-          mode: LightweightCharts.CrosshairMode.Normal,
-        },
-        rightPriceScale: {
-          visible: true,
-        },
-        leftPriceScale: {
-          visible: false,
-        },
-        timeScale: {
-          timeVisible: true,
-          secondsVisible: true,
-          rightOffset: 2,
-        },
+        layout: { background: { color: 'rgb(15, 23, 42)' }, textColor: 'rgb(203, 213, 225)' },
+        grid: { vertLines: { visible: false }, horzLines: { visible: false } },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        rightPriceScale: { visible: true },
+        leftPriceScale: { visible: false },
+        timeScale: { timeVisible: true, secondsVisible: true, rightOffset: 2 },
       });
-
-      // 2. Adiciona a série de Candlesticks
       const candleSeries = chart.addCandlestickSeries({
-        upColor: 'rgb(0, 191, 255)',
-        downColor: 'rgb(255, 0, 0)',
-        borderVisible: false,
-        wickUpColor: 'rgb(0, 191, 255)',
-        wickDownColor: 'rgb(255, 0, 0)',
+        upColor: 'rgb(0, 191, 255)', downColor: 'rgb(255, 0, 0)',
+        borderVisible: false, wickUpColor: 'rgb(0, 191, 255)', wickDownColor: 'rgb(255, 0, 0)',
       });
 
-      // 3. Gera histórico inicial de 100 velas (intervalo de 30 segundos)
-      // 100 dá margem para exibir 80 na horizontal e ainda permitir
-      // rolar um pouco para trás. A janela visível é controlada abaixo.
+      // Histórico inicial
       const INTERVALO_VELA = 30;
       const agoraAlinhado = Math.floor(Date.now() / 1000 / INTERVALO_VELA) * INTERVALO_VELA;
       let tempoVela = agoraAlinhado - (INTERVALO_VELA * 99);
       let ultimoPreco = 100.0;
       const dadosIniciais = [];
-
       for (let i = 0; i < 100; i++) {
         const open = ultimoPreco;
         const close = Number((open + (Math.random() - 0.5) * 2).toFixed(2));
         const high = Number((Math.max(open, close) + Math.random() * 0.8).toFixed(2));
         const low = Number((Math.min(open, close) - Math.random() * 0.8).toFixed(2));
-
         dadosIniciais.push({ time: tempoVela, open, high, low, close });
         ultimoPreco = close;
         tempoVela += INTERVALO_VELA;
       }
-
       candleSeries.setData(dadosIniciais);
 
-      // 3b. Janela visível por orientação
-      // Horizontal: últimos 80 candles | Vertical: últimos 36 candles
-      const VELAS_HORIZONTAL = 80;
-      const VELAS_VERTICAL = 36;
+      // Janela visível por orientação
+      const VELAS_HORIZONTAL = 80, VELAS_VERTICAL = 36;
       const isVertical = () => window.matchMedia('(orientation: portrait)').matches;
       const qtdVisivel = () => isVertical() ? VELAS_VERTICAL : VELAS_HORIZONTAL;
-
-      // velaAtual precisa existir antes de aplicar a janela
       let velaAtual = dadosIniciais[dadosIniciais.length - 1];
-
       function aplicarJanela() {
         const qtd = qtdVisivel();
         const ultimoTempo = velaAtual.time;
         const primeiroTempo = ultimoTempo - (qtd - 1) * INTERVALO_VELA;
-        chart.timeScale().setVisibleRange({
-          from: primeiroTempo,
-          to: ultimoTempo + INTERVALO_VELA * 2, // mantém o rightOffset: 2
-        });
+        chart.timeScale().setVisibleRange({ from: primeiroTempo, to: ultimoTempo + INTERVALO_VELA * 2 });
+        // repositionAll só existe depois da seção ORDENS. Guarda para não travar.
+        if (typeof repositionAll === 'function') repositionAll();
       }
-
-      aplicarJanela();
-
-      // Reaplica a janela quando girar o aparelho / mudar orientação
+      // NÃO chamar aplicarJanela() aqui: orders ainda não existe (let em TDZ) e
+      // a chamada travaria todo o script antes do setInterval (bug da v13).
+      // A chamada inicial está após a definição de repositionAll, na seção ORDENS.
       window.matchMedia('(orientation: portrait)').addEventListener('change', aplicarJanela);
 
-      // 4. Simulação em tempo real (nova vela a cada 30 segundos)
+      // ===== ORDENS =====
+      const ordersLayer = document.createElement('div');
+      ordersLayer.id = 'orders-layer';
+      container.appendChild(ordersLayer);
+      const previewLayer = document.createElement('div');
+      previewLayer.id = 'preview-layer';
+      container.appendChild(previewLayer);
+
+      let orders = []; // {id, type:'buy'|'sell', price, volume:1, el, barEl, priceEl}
+      let executedMarkers = []; // {type, price, time, el}
+      let orderSeq = 0;
+      let preview = null; // {price, x, y, lineEl, actionsEl}
+      let longPressTimer = null;
+      let longPressStart = null; // {x, y}
+      let longPressMoved = false;
+      let draggingOrder = null;
+
+      const COR = { buy: '#16a34a', sell: '#dc2626' };
+      const fmt = (p) => Number(p).toFixed(2);
+
+      function relPos(e) {
+        const r = container.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
+      }
+      function priceFromY(y) { return candleSeries.coordinateToPrice(y); }
+      function yFromPrice(p) { return candleSeries.priceToCoordinate(p); }
+
+      function createOrder(type, price) {
+        const order = { id: ++orderSeq, type, price: Number(Number(price).toFixed(2)), volume: 1 };
+        const el = document.createElement('div');
+        el.className = 'order-line';
+        el.dataset.id = order.id;
+        const bar = document.createElement('div');
+        bar.className = 'order-line-bar';
+        bar.style.background = COR[type];
+        const left = document.createElement('div');
+        left.className = 'order-left';
+        const badge = document.createElement('span');
+        badge.className = 'order-badge';
+        badge.style.background = COR[type];
+        // Rótulo como na foto: C 1 = compra, V 1 = venda. Volume fixo 1 por enquanto.
+        badge.textContent = (type === 'buy' ? 'C ' : 'V ') + order.volume;
+        const btnX = document.createElement('button');
+        btnX.className = 'order-close';
+        btnX.textContent = 'X';
+        btnX.title = 'Excluir ordem';
+        btnX.addEventListener('click', (ev) => { ev.stopPropagation(); removeOrder(order.id); });
+        btnX.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+        left.appendChild(badge);
+        left.appendChild(btnX);
+        const handle = document.createElement('div');
+        handle.className = 'order-handle';
+        handle.title = 'Arraste para mudar o preço';
+        handle.addEventListener('pointerdown', (ev) => {
+          ev.stopPropagation(); ev.preventDefault();
+          draggingOrder = order;
+          chart.applyOptions({ handleScroll: false, handleScale: false });
+          handle.setPointerCapture(ev.pointerId);
+        });
+        const priceEl = document.createElement('div');
+        priceEl.className = 'order-price-label';
+        priceEl.style.background = COR[type];
+        priceEl.textContent = fmt(order.price);
+        el.appendChild(bar); el.appendChild(left); el.appendChild(handle); el.appendChild(priceEl);
+        ordersLayer.appendChild(el);
+        order.el = el; order.priceEl = priceEl;
+        orders.push(order);
+        repositionAll();
+        return order;
+      }
+
+      function removeOrder(id) {
+        const idx = orders.findIndex(o => o.id === id);
+        if (idx >= 0) { orders[idx].el.remove(); orders.splice(idx, 1); }
+      }
+
+      function addExecutedMarker(type, price, time) {
+        const el = document.createElement('div');
+        el.className = 'exec-marker ' + type;
+        ordersLayer.appendChild(el);
+        const m = { type, price, time, el };
+        executedMarkers.push(m);
+        repositionAll();
+        return m;
+      }
+
+      function repositionAll() {
+        if (typeof orders === 'undefined' || !ordersLayer) return;
+        for (const o of orders) {
+          const y = yFromPrice(o.price);
+          if (y === null || y === undefined) { o.el.style.display = 'none'; continue; }
+          o.el.style.display = 'block';
+          o.el.style.top = y + 'px';
+          o.priceEl.textContent = fmt(o.price);
+        }
+        for (const m of executedMarkers) {
+          const y = yFromPrice(m.price);
+          const x = chart.timeScale().timeToCoordinate(m.time);
+          if (y === null || y === undefined || x === null || x === undefined) { m.el.style.display = 'none'; continue; }
+          m.el.style.display = 'block';
+          m.el.style.left = (x - 8) + 'px';
+          // Ponta do triângulo exatamente no preço executado
+          if (m.type === 'buy') { m.el.style.top = y + 'px'; }
+          else { m.el.style.top = (y - 12) + 'px'; }
+        }
+        if (preview) {
+          const y = yFromPrice(preview.price);
+          if (y !== null && y !== undefined) {
+            preview.lineEl.style.top = y + 'px';
+            preview.actionsEl.style.top = y + 'px';
+          }
+        }
+      }
+
+      // Chamada inicial agora segura: orders + repositionAll já existem
+      aplicarJanela();
+
+      function hidePreview() {
+        if (!preview) return;
+        preview.lineEl.remove();
+        preview.actionsEl.remove();
+        preview = null;
+      }
+
+      function showPreview(x, y, price) {
+        hidePreview();
+        const rect = container.getBoundingClientRect();
+        const clampedX = Math.max(90, Math.min(x, rect.width - 90));
+        const lineEl = document.createElement('div');
+        lineEl.className = 'preview-line';
+        lineEl.style.top = y + 'px';
+        const priceEl = document.createElement('div');
+        priceEl.className = 'preview-price';
+        priceEl.textContent = fmt(price);
+        lineEl.appendChild(priceEl);
+        const actionsEl = document.createElement('div');
+        actionsEl.className = 'preview-actions';
+        actionsEl.style.left = clampedX + 'px';
+        actionsEl.style.top = y + 'px';
+        const btnBuy = document.createElement('button');
+        btnBuy.className = 'preview-btn buy';
+        btnBuy.textContent = 'Buy';
+        btnBuy.addEventListener('click', (ev) => { ev.stopPropagation(); const p = preview ? preview.price : price; hidePreview(); createOrder('buy', p); });
+        const btnSell = document.createElement('button');
+        btnSell.className = 'preview-btn sell';
+        btnSell.textContent = 'Sell';
+        btnSell.addEventListener('click', (ev) => { ev.stopPropagation(); const p = preview ? preview.price : price; hidePreview(); createOrder('sell', p); });
+        actionsEl.appendChild(btnBuy);
+        actionsEl.appendChild(btnSell);
+        previewLayer.appendChild(lineEl);
+        previewLayer.appendChild(actionsEl);
+        preview = { price: Number(Number(price).toFixed(2)), x: clampedX, y, lineEl, actionsEl };
+      }
+
+      // ----- Long-press 500ms, sem mover > 8px -----
+      container.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.order-handle, .order-close, .preview-btn')) return;
+        // Se já tem prévia, clicar em outro lugar cancela a prévia
+        if (preview) { hidePreview(); return; }
+        const p = relPos(e);
+        const price = priceFromY(p.y);
+        if (price === null || price === undefined) return;
+        longPressStart = { x: p.x, y: p.y, price };
+        longPressMoved = false;
+        clearTimeout(longPressTimer);
+        longPressTimer = setTimeout(() => {
+          if (!longPressMoved && longPressStart) {
+            showPreview(longPressStart.x, longPressStart.y, longPressStart.price);
+          }
+        }, 500);
+      });
+
+      container.addEventListener('pointermove', (e) => {
+        if (!longPressStart) return;
+        const p = relPos(e);
+        const dx = p.x - longPressStart.x, dy = p.y - longPressStart.y;
+        if (Math.sqrt(dx*dx + dy*dy) > 8) { longPressMoved = true; clearTimeout(longPressTimer); }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!draggingOrder) return;
+        const rect = container.getBoundingClientRect();
+        const y = e.clientY - rect.top;
+        const np = priceFromY(y);
+        if (np === null || np === undefined) return;
+        draggingOrder.price = Number(Number(np).toFixed(2)); // mesma casa decimal do eixo (2)
+        repositionAll();
+      });
+
+      window.addEventListener('pointerup', () => {
+        clearTimeout(longPressTimer);
+        longPressStart = null;
+        longPressMoved = false;
+        if (draggingOrder) {
+          draggingOrder = null;
+          chart.applyOptions({ handleScroll: true, handleScale: true });
+        }
+      });
+      window.addEventListener('pointercancel', () => {
+        clearTimeout(longPressTimer);
+        longPressStart = null;
+        if (draggingOrder) { draggingOrder = null; chart.applyOptions({ handleScroll: true, handleScale: true }); }
+      });
+      container.addEventListener('contextmenu', (e) => e.preventDefault());
+      chart.timeScale().subscribeVisibleLogicalRangeChange(() => repositionAll());
+      window.addEventListener('resize', () => repositionAll());
+
+      // ===== Simulação em tempo real =====
       setInterval(() => {
         const agora = Math.floor(Date.now() / 1000);
-
-        // 4a. Virada de vela - antes de mexer no preço
+        const precoAntesDoTick = ultimoPreco;
         let criouNovaVela = false;
         while (agora >= velaAtual.time + INTERVALO_VELA) {
           const closeAnterior = velaAtual.close;
           const novoTempo = velaAtual.time + INTERVALO_VELA;
-          velaAtual = {
-            time: novoTempo,
-            open: closeAnterior,
-            high: closeAnterior,
-            low: closeAnterior,
-            close: closeAnterior,
-          };
+          velaAtual = { time: novoTempo, open: closeAnterior, high: closeAnterior, low: closeAnterior, close: closeAnterior };
           ultimoPreco = closeAnterior;
           candleSeries.update(velaAtual);
           criouNovaVela = true;
         }
-
-        // Se nasceu vela nova, mantém a regra de 80 / 36 em tela
         if (criouNovaVela) aplicarJanela();
-
-        // 4b. Movimento dentro da vela atual - open nunca muda aqui
         const variacao = (Math.random() - 0.5) * 0.6;
         ultimoPreco = Number((ultimoPreco + variacao).toFixed(2));
-
-        velaAtual = {
-          time: velaAtual.time,
-          open: velaAtual.open,
-          high: Math.max(velaAtual.high, ultimoPreco),
-          low: Math.min(velaAtual.low, ultimoPreco),
-          close: ultimoPreco,
-        };
-
+        velaAtual = { time: velaAtual.time, open: velaAtual.open, high: Math.max(velaAtual.high, ultimoPreco), low: Math.min(velaAtual.low, ultimoPreco), close: ultimoPreco };
         candleSeries.update(velaAtual);
+
+        // Execução: se o preço cruzou a linha no tick, a linha some e aparece o triângulo
+        if (orders.length) {
+          const executadas = [];
+          for (const o of orders) {
+            const cruzou = (precoAntesDoTick < o.price && ultimoPreco >= o.price) || (precoAntesDoTick > o.price && ultimoPreco <= o.price);
+            if (cruzou) executadas.push(o);
+          }
+          for (const o of executadas) {
+            addExecutedMarker(o.type, o.price, velaAtual.time);
+            removeOrder(o.id);
+          }
+        }
+        repositionAll();
       }, 1000);
     });
   </script>
