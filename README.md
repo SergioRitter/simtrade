@@ -9,7 +9,7 @@ Feito com [Lightweight Charts](https://www.tradingview.com/lightweight-charts/).
 ## Demo
 
 1. Baixe / clone este repositório
-2. Abra o `Index-016-Gh.html` no navegador
+2. Abra o `Index.html` no navegador
 3. Pronto. O gráfico já abre com 100 candles de histórico e continua simulando.
 
 > Não precisa de servidor, `npm install` ou qualquer dependência. A única dependência externa é o CDN do Lightweight Charts.
