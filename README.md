@@ -1,4 +1,4 @@
-# SimTrading
+# SimTrading RDG
 
 Simulador de gráfico de candles de 30 segundos em um único arquivo HTML.
 
