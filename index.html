@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>SimTrading v21</title>
+  <title>SimTrading v23</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -76,6 +76,11 @@
     .preview-btn.sell { background: #dc2626; }
     .preview-btn:active { filter: brightness(1.15); }
 
+    /* V23 - Correção da v22: a v22 escondia .tv-lightweight-charts, que é a raiz do gráfico
+       inteiro no Lightweight Charts. Por isso o gráfico sumia: sem candles, sem eixos, nada.
+       Agora esconde SÓ o link de atribuição, nunca a raiz. */
+    #chart-container a[href*="tradingview"] { display: none !important; }
+    #brand-sergio { position: absolute; left: 10px; bottom: 28px; z-index: 40; pointer-events: none; font-size: 11px; letter-spacing: .04em; color: #64748b; background: rgba(15,23,42,.65); padding: 3px 7px; border-radius: 6px; }
     .exec-marker { position: absolute; width: 0; height: 0; pointer-events: none; }
     .exec-marker.buy { border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
     .exec-marker.sell { border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
@@ -83,8 +88,8 @@
 </head>
 <body>
   <div id="layout">
-    <div id="top-bar" class="faixa"><span class="top-title">SimTrading v21</span><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
-    <main id="chart-area"><div id="chart-container"></div>
+    <div id="top-bar" class="faixa"><span class="top-title">SimTrading v23</span><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
+    <main id="chart-area"><div id="chart-container"></div><div id="brand-sergio">www.SergioRitter.com</div>
       <div id="floating-menu" class="hidden">
         <div class="menu-title">Controles</div>
         <button class="ctrl-btn" data-action="reset"><span class="ctrl-label">Reiniciar</span><span class="ctrl-value">Reset</span></button>
