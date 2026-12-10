@@ -3,26 +3,45 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>SimTrading v16</title>
+  <title>SimTrading v21</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { height: 100%; }
     body { background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; overflow: hidden; }
     #layout { display: flex; width: 100%; height: 100vh; height: 100dvh; }
-    #chart-area { display: flex; min-width: 0; min-height: 0; background: #0f172a; }
+    #chart-area { display: flex; min-width: 0; min-height: 0; background: #0f172a; position: relative; }
     #chart-container { width: 100%; height: 100%; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: #0f172a; position: relative; touch-action: none; }
-    .faixa, #side-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; text-align: center; background: #16213a; color: #94a3b8; font-size: 12px; line-height: 1.4; }
-    .faixa strong, #side-panel strong { color: #e2e8f0; font-size: 13px; font-weight: 600; }
-    .faixa span, #side-panel span { border: 1px dashed #334155; border-radius: 8px; padding: 6px 10px; }
-    #side-panel { border-left: 1px solid #1e293b; }
-    #top-bar { border-bottom: 1px solid #1e293b; }
+    .faixa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; text-align: center; background: #16213a; color: #94a3b8; font-size: 12px; line-height: 1.4; }
+    .faixa strong { color: #e2e8f0; font-size: 13px; font-weight: 600; }
+    .faixa span { border: 1px dashed #334155; border-radius: 8px; padding: 6px 10px; }
+    #side-panel { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px; background: #16213a; color: #94a3b8; border-left: 1px solid #1e293b; }
+    #top-bar { border-bottom: 1px solid #1e293b; flex-direction: row; justify-content: space-between; align-items: center; padding: 0 12px; }
     #bottom-bar { border-top: 1px solid #1e293b; }
+    .top-title { color: #e2e8f0; font-size: 14px; font-weight: 700; }
+    #menu-btn { width: 44px; height: 44px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; font-size: 22px; line-height: 1; cursor: pointer; }
+    #menu-btn:active { background: #334155; }
+    /* Botões de controle - mesmo conjunto no painel lateral e no menu flutuante */
+    .ctrl-btn { width: 100%; padding: 12px 10px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: inherit; }
+    .ctrl-btn:active { filter: brightness(1.2); }
+    .ctrl-btn .ctrl-label { font-size: 11px; color: #94a3b8; font-weight: 600; letter-spacing: .02em; }
+    .ctrl-btn .ctrl-value { font-size: 16px; font-weight: 800; }
+    .ctrl-btn.is-active { border-color: #2563eb; background: #1e3a5f; }
+    .ctrl-btn.is-active .ctrl-value { color: #93c5fd; }
+    .ctrl-btn[data-action="reset"] { background: #e2e8f0; color: #0f172a; }
+    .ctrl-btn[data-action="reset"] .ctrl-label { color: #475569; }
+    .ctrl-btn[data-action="reset"] .ctrl-value { font-size: 15px; }
+    .ctrl-btn.disabled, .ctrl-btn:disabled { opacity: .38; pointer-events: none; }
+    /* Menu flutuante vertical */
+    #floating-menu { position: absolute; top: 0; right: 0; height: 100%; width: min(68%, 280px); background: #16213a; border-left: 1px solid #334155; box-shadow: -8px 0 24px rgba(0,0,0,.45); z-index: 50; display: flex; flex-direction: column; gap: 10px; padding: 12px; transition: transform .18s ease; }
+    #floating-menu.hidden { transform: translateX(110%); pointer-events: none; }
+    #floating-menu .menu-title { color: #e2e8f0; font-size: 13px; font-weight: 700; text-align: center; padding: 4px 0 2px; }
     @media (orientation: landscape) {
       #layout { flex-direction: row; }
       #chart-area { flex: 0 0 80%; width: 80%; height: 100%; }
       #side-panel { flex: 0 0 20%; width: 20%; height: 100%; display: flex; }
       #top-bar, #bottom-bar { display: none; }
+      #floating-menu { display: none; }
     }
     @media (orientation: portrait) {
       #layout { flex-direction: column; }
@@ -47,7 +66,11 @@
 
     .preview-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed #94a3b8; pointer-events: none; }
     .preview-price { position: absolute; right: 0; top: -13px; background: #64748b; color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px 4px 14px; white-space: nowrap; clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); }
-    .preview-actions { position: absolute; display: flex; gap: 8px; pointer-events: auto; transform: translate(-50%, -140%); }
+    /* V21 - Botões Buy/Sell: antes lado a lado acima da linha, Buy à esquerda e Sell à direita.
+       Agora empilhados na vertical, Buy acima da linha, Sell abaixo da linha,
+       ambos à esquerda do ponto clicado. Container centralizado na linha (translate -50% vertical),
+       deslocado 110% para a esquerda, então a borda direita fica colada à esquerda do ponto. */
+    .preview-actions { position: absolute; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; transform: translate(-110%, -50%); }
     .preview-btn { padding: 9px 16px; border: none; border-radius: 6px; font-weight: 800; font-size: 13px; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
     .preview-btn.buy { background: #16a34a; }
     .preview-btn.sell { background: #dc2626; }
@@ -60,9 +83,22 @@
 </head>
 <body>
   <div id="layout">
-    <div id="top-bar" class="faixa"><strong>Faixa superior &middot; 10%</strong><span>Reservado para futuras funcionalidades</span></div>
-    <main id="chart-area"><div id="chart-container"></div></main>
-    <aside id="side-panel"><strong>Painel lateral &middot; 20%</strong><span>Reservado para<br>futuras funcionalidades</span></aside>
+    <div id="top-bar" class="faixa"><span class="top-title">SimTrading v21</span><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
+    <main id="chart-area"><div id="chart-container"></div>
+      <div id="floating-menu" class="hidden">
+        <div class="menu-title">Controles</div>
+        <button class="ctrl-btn" data-action="reset"><span class="ctrl-label">Reiniciar</span><span class="ctrl-value">Reset</span></button>
+        <button class="ctrl-btn" data-action="modo"><span class="ctrl-label">Auto / Manual</span><span class="ctrl-value">Auto</span></button>
+        <button class="ctrl-btn" data-action="timeframe"><span class="ctrl-label">30s / M5</span><span class="ctrl-value">30s</span></button>
+        <button class="ctrl-btn disabled" data-action="sessao" disabled><span class="ctrl-label">ETH / RTH</span><span class="ctrl-value">RTH</span></button>
+      </div>
+    </main>
+    <aside id="side-panel">
+      <button class="ctrl-btn" data-action="reset"><span class="ctrl-label">Reiniciar</span><span class="ctrl-value">Reset</span></button>
+      <button class="ctrl-btn" data-action="modo"><span class="ctrl-label">Auto / Manual</span><span class="ctrl-value">Auto</span></button>
+      <button class="ctrl-btn" data-action="timeframe"><span class="ctrl-label">30s / M5</span><span class="ctrl-value">30s</span></button>
+      <button class="ctrl-btn disabled" data-action="sessao" disabled><span class="ctrl-label">ETH / RTH</span><span class="ctrl-value">RTH</span></button>
+    </aside>
     <div id="bottom-bar" class="faixa"><strong>Faixa inferior &middot; 10%</strong><span>Reservado para futuras funcionalidades</span></div>
   </div>
   <script>
@@ -72,15 +108,48 @@
         autoSize: true,
         layout: { background: { color: 'rgb(15, 23, 42)' }, textColor: 'rgb(203, 213, 225)' },
         grid: { vertLines: { visible: false }, horzLines: { visible: false } },
-        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Hidden },
         rightPriceScale: { visible: true },
         leftPriceScale: { visible: false },
-        timeScale: { timeVisible: true, secondsVisible: true, rightOffset: 2 },
+        timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 2 },
       });
       const candleSeries = chart.addCandlestickSeries({
         upColor: 'rgb(0, 191, 255)', downColor: 'rgb(255, 0, 0)',
         borderVisible: false, wickUpColor: 'rgb(0, 191, 255)', wickDownColor: 'rgb(255, 0, 0)',
       });
+
+      // ===== V18 - ESTADO DOS CONTROLES =====
+      // modo: 'auto' = 1 tick/s + 1 candle/30s | 'manual' = parado, 1 clique = 1 candle completo (30 ticks)
+      // timeframe: '30s' = tempo real | 'M5' = só exibição, continua 30 ticks mas eixo X pula de 5 em 5 min
+      // sessao: só vale com M5. RTH = início 9:00, ETH = início 19:00. Horário simulado, sem fuso.
+      let modo = 'auto';
+      let timeframe = '30s';
+      let sessao = 'RTH';
+      let velaAtualCompleta = true; // 30s: histórico já completo. M5: vela viva chapada começa incompleta.
+      function getExibicao() { return timeframe === 'M5' ? 300 : 30; }
+      // V19 - Correção de fuso: o gráfico exibe o tempo em UTC.
+      // Antes usava setHours local (9h São Paulo = 12h UTC), por isso a primeira
+      // barra depois do histórico aparecia em 12:00 / 22:00 e a barra de 9:00 ficava
+      // 36 barras antes da última (3h = 36 x 5min). Agora usa Date.UTC para a
+      // barra de 9:00 aparecer como 9:00 e a de 19:00 como 19:00.
+      function getSessionStart() {
+        const agora = new Date();
+        const h = sessao === 'RTH' ? 9 : 19;
+        return Math.floor(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate(), h, 0, 0) / 1000);
+      }
+      // V20 - Sessão: histórico e candles vivos pulam o fora da sessão.
+      // RTH: 09:00-18:00, última barra 17:55. ETH: 19:00-18:00, última barra 17:55, gap 18:00-19:00.
+      // Antes: histórico contínuo 08:55, 08:50... Agora: antes de 09:00 vem 17:55 do dia anterior,
+      // antes de 19:00 vem 17:55 do mesmo dia, e assim retroagindo, sempre pulando o gap.
+      function minutosDoDiaUTC(ts) { const d = new Date(ts * 1000); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
+      function dentroSessao(ts) {
+        const m = minutosDoDiaUTC(ts);
+        if (sessao === 'RTH') return m >= 540 && m < 1080; // 09:00 <= m < 18:00
+        return m >= 1140 || m < 1080; // ETH: 19:00+ ou < 18:00, gap 18:00-19:00
+      }
+      function proximoTempoSessao(ts) { let n = ts + 300; while (!dentroSessao(n)) n += 300; return n; }
+      function anteriorTempoSessao(ts) { let p = ts - 300; while (!dentroSessao(p)) p -= 300; return p; }
+      let totalBarras = 0; // para janela lógica em M5 (com gap, range por tempo mostraria buraco)
 
       // Histórico inicial + real-time + backfill usam a MESMA simulação:
       // 30 cálculos por candle, 1 por segundo, cada um (rand-0.5)*0.6.
@@ -99,7 +168,7 @@
       }
       const agoraAlinhado = Math.floor(Date.now() / 1000 / INTERVALO_VELA) * INTERVALO_VELA;
       let tempoVela = agoraAlinhado - (INTERVALO_VELA * 99);
-      let ultimoPreco = 100.0;
+      let ultimoPreco = 1000.0;
       const dadosIniciais = [];
       for (let i = 0; i < 100; i++) {
         const vela = simularVelaCompleta(tempoVela, ultimoPreco);
@@ -108,6 +177,7 @@
         tempoVela += INTERVALO_VELA;
       }
       candleSeries.setData(dadosIniciais);
+      totalBarras = dadosIniciais.length;
 
       // Janela visível por orientação
       const VELAS_HORIZONTAL = 80, VELAS_VERTICAL = 36;
@@ -117,9 +187,16 @@
       let ticksNaVelaAtual = 0; // quantos ticks de 1s a vela atual já recebeu
       function aplicarJanela() {
         const qtd = qtdVisivel();
+        const exib = getExibicao();
+        if (timeframe === 'M5') {
+          // Com gap, range por tempo deixaria buraco vazio (ex: 17:55 -> 09:00). Usa range lógico: últimas qtd barras.
+          chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, totalBarras - qtd), to: totalBarras + 2 });
+          if (typeof repositionAll === 'function') repositionAll();
+          return;
+        }
         const ultimoTempo = velaAtual.time;
-        const primeiroTempo = ultimoTempo - (qtd - 1) * INTERVALO_VELA;
-        chart.timeScale().setVisibleRange({ from: primeiroTempo, to: ultimoTempo + INTERVALO_VELA * 2 });
+        const primeiroTempo = ultimoTempo - (qtd - 1) * exib;
+        chart.timeScale().setVisibleRange({ from: primeiroTempo, to: ultimoTempo + exib * 2 });
         // repositionAll só existe depois da seção ORDENS. Guarda para não travar.
         if (typeof repositionAll === 'function') repositionAll();
       }
@@ -143,6 +220,7 @@
       let longPressTimer = null;
       let longPressStart = null; // {x, y}
       let longPressMoved = false;
+      let longPressFired = false;
       let draggingOrder = null;
 
       const COR = { buy: '#16a34a', sell: '#dc2626' };
@@ -168,8 +246,8 @@
         const badge = document.createElement('span');
         badge.className = 'order-badge';
         badge.style.background = COR[type];
-        // Rótulo como na foto: C 1 = compra, V 1 = venda. Volume fixo 1 por enquanto.
-        badge.textContent = (type === 'buy' ? 'C ' : 'V ') + order.volume;
+        // Rótulo: B 1 = compra, C 1 = venda. Volume fixo 1 por enquanto.
+        badge.textContent = (type === 'buy' ? 'B ' : 'S ') + order.volume;
         const btnX = document.createElement('button');
         btnX.className = 'order-close';
         btnX.textContent = 'X';
@@ -255,7 +333,9 @@
       function showPreview(x, y, price) {
         hidePreview();
         const rect = container.getBoundingClientRect();
-        const clampedX = Math.max(90, Math.min(x, rect.width - 90));
+        // V21: botões à esquerda do ponto, então precisa de ~90px livres à esquerda. Se o clique for
+        // muito perto da borda esquerda, prende em 90 para não sair da tela.
+        const clampedX = Math.max(90, Math.min(x, rect.width - 10));
         const lineEl = document.createElement('div');
         lineEl.className = 'preview-line';
         lineEl.style.top = y + 'px';
@@ -285,8 +365,12 @@
       // ----- Long-press 500ms, sem mover > 8px -----
       container.addEventListener('pointerdown', (e) => {
         if (e.target.closest('.order-handle, .order-close, .preview-btn')) return;
+        // Menu flutuante aberto (vertical): primeiro clique fora fecha o menu, não avança candle nem abre prévia
+        const fm = document.getElementById('floating-menu');
+        if (fm && !fm.classList.contains('hidden')) { fm.classList.add('hidden'); return; }
         // Se já tem prévia, clicar em outro lugar cancela a prévia
         if (preview) { hidePreview(); return; }
+        longPressFired = false;
         const p = relPos(e);
         const price = priceFromY(p.y);
         if (price === null || price === undefined) return;
@@ -295,6 +379,7 @@
         clearTimeout(longPressTimer);
         longPressTimer = setTimeout(() => {
           if (!longPressMoved && longPressStart) {
+            longPressFired = true;
             showPreview(longPressStart.x, longPressStart.y, longPressStart.price);
           }
         }, 500);
@@ -305,6 +390,17 @@
         const p = relPos(e);
         const dx = p.x - longPressStart.x, dy = p.y - longPressStart.y;
         if (Math.sqrt(dx*dx + dy*dy) > 8) { longPressMoved = true; clearTimeout(longPressTimer); }
+      });
+
+      // Clique curto no gráfico em Manual = avança 1 candle completo (30 ticks) e para.
+      // Long-press (preview) não avança. Clique que fechou menu / prévia também não avança.
+      container.addEventListener('pointerup', (e) => {
+        if (e.target.closest('.order-handle, .order-close, .preview-btn')) return;
+        if (modo !== 'manual') return;
+        if (longPressFired || longPressMoved) return;
+        if (!longPressStart) return;
+        // Se menu estava aberto, o pointerdown já fechou e retornou sem setar longPressStart
+        avancarUmCandleManual();
       });
 
       window.addEventListener('pointermove', (e) => {
@@ -357,6 +453,7 @@
       //   candles completos (como o histórico inicial), só o intervalo em
       //   curso fica chapado para recomeçar a formação tick a tick.
       function preencherGap(agora) {
+        if (timeframe !== '30s') return false; // M5: tempo simulado, não acompanha relógio real
         const agoraAlinhado = Math.floor(agora / INTERVALO_VELA) * INTERVALO_VELA;
         if (agoraAlinhado <= velaAtual.time) return false;
         const intervalosPerdidos = (agoraAlinhado - velaAtual.time) / INTERVALO_VELA;
@@ -407,14 +504,187 @@
         repositionAll();
       });
 
+      // ===== V18 - MANUAL: 1 clique = 1 candle completo =====
+      function completarVelaAtualParcial() {
+        // Completa os ticks que faltam da vela viva, preservando os ticks já aplicados
+        // (ex: Auto estava no tick 15 e trocou para Manual, o clique completa os 15 restantes)
+        for (let i = ticksNaVelaAtual; i < 30; i++) {
+          const variacao = (Math.random() - 0.5) * 0.6;
+          ultimoPreco = Number((ultimoPreco + variacao).toFixed(2));
+          velaAtual = { time: velaAtual.time, open: velaAtual.open, high: Math.max(velaAtual.high, ultimoPreco), low: Math.min(velaAtual.low, ultimoPreco), close: ultimoPreco };
+        }
+        ticksNaVelaAtual = 30;
+        velaAtualCompleta = true;
+        candleSeries.update(velaAtual);
+        verificarExecucaoNaVela(velaAtual);
+      }
+      function avancarUmCandleManual() {
+        if (modo !== 'manual') return;
+        const exib = getExibicao();
+        if (!velaAtualCompleta) {
+          // Caso M5: vela viva chapada em 9:00 / 19:00, ou Auto parcial no meio da vela
+          completarVelaAtualParcial();
+          aplicarJanela();
+          repositionAll();
+          return;
+        }
+        // Vela atual já completa: cria a próxima completa de uma vez (30 ticks)
+        // M5 pula o gap: depois de 17:55 vem 09:00 (RTH) ou 19:00 (ETH), não 18:00.
+        const nextTime = (timeframe === 'M5') ? proximoTempoSessao(velaAtual.time) : velaAtual.time + exib;
+        const nova = simularVelaCompleta(nextTime, velaAtual.close);
+        velaAtual = nova;
+        ultimoPreco = nova.close;
+        ticksNaVelaAtual = 30;
+        velaAtualCompleta = true;
+        totalBarras++;
+        candleSeries.update(nova);
+        verificarExecucaoNaVela(nova);
+        aplicarJanela();
+        repositionAll();
+      }
+
+      // ===== V18 - RECONSTRUIR HISTÓRICO AO TROCAR TIMEFRAME / SESSÃO =====
+      // Trocar 30s <-> M5 ou RTH <-> ETH refaz o histórico, porque o tempo do eixo muda.
+      // Limpa ordens / marcadores / prévia para não misturar preços de sessão antiga com nova.
+      function limparOrdensEMarcadores() {
+        for (const o of [...orders]) removeOrder(o.id);
+        for (const m of executedMarkers) m.el.remove();
+        executedMarkers = [];
+        hidePreview();
+      }
+      function reconstruirHistorico() {
+        limparOrdensEMarcadores();
+        const novosDados = [];
+        let novoUltimo = 1000.0;
+        if (timeframe === '30s') {
+          const agoraAlinhado = Math.floor(Date.now() / 1000 / INTERVALO_VELA) * INTERVALO_VELA;
+          let t = agoraAlinhado - INTERVALO_VELA * 99;
+          for (let i = 0; i < 100; i++) {
+            const vv = simularVelaCompleta(t, novoUltimo);
+            novosDados.push(vv);
+            novoUltimo = vv.close;
+            t += INTERVALO_VELA;
+          }
+          velaAtual = novosDados[novosDados.length - 1];
+          ultimoPreco = velaAtual.close;
+          ticksNaVelaAtual = 0;
+          velaAtualCompleta = true;
+        } else {
+          // M5: 100 candles de histórico ANTES do início, pulando o gap.
+          // RTH: antes de 09:00 vem 17:55 do dia anterior, depois 17:50, 17:45... 09:00 dia anterior, 17:55...
+          // ETH: antes de 19:00 vem 17:55 do mesmo dia, depois 17:50... 00:00, 23:55 dia anterior, 19:00...
+          const inicio = getSessionStart();
+          const temposHist = [];
+          let tHist = inicio;
+          for (let i = 0; i < 100; i++) { tHist = anteriorTempoSessao(tHist); temposHist.unshift(tHist); }
+          for (const t of temposHist) {
+            const vv = simularVelaCompleta(t, novoUltimo);
+            novosDados.push(vv);
+            novoUltimo = vv.close;
+          }
+          const velaViva = { time: inicio, open: novoUltimo, high: novoUltimo, low: novoUltimo, close: novoUltimo };
+          novosDados.push(velaViva);
+          velaAtual = velaViva;
+          ultimoPreco = novoUltimo;
+          ticksNaVelaAtual = 0;
+          velaAtualCompleta = false;
+        }
+        candleSeries.setData(novosDados);
+        totalBarras = novosDados.length;
+        aplicarJanela();
+        repositionAll();
+      }
+
+      // ===== V18 - CONTROLES (painel lateral + menu flutuante) =====
+      function atualizarBotoes() {
+        document.querySelectorAll('[data-action="modo"] .ctrl-value').forEach(el => { el.textContent = modo === 'auto' ? 'Auto' : 'Manual'; });
+        document.querySelectorAll('[data-action="timeframe"] .ctrl-value').forEach(el => { el.textContent = timeframe; });
+        document.querySelectorAll('[data-action="sessao"] .ctrl-value').forEach(el => { el.textContent = sessao; });
+        document.querySelectorAll('[data-action="sessao"]').forEach(b => {
+          if (timeframe === 'M5') { b.disabled = false; b.classList.remove('disabled'); }
+          else { b.disabled = true; b.classList.add('disabled'); }
+        });
+        document.querySelectorAll('[data-action="modo"]').forEach(b => b.classList.toggle('is-active', modo === 'manual'));
+        document.querySelectorAll('[data-action="timeframe"]').forEach(b => b.classList.toggle('is-active', timeframe === 'M5'));
+        document.querySelectorAll('[data-action="sessao"]').forEach(b => b.classList.toggle('is-active', sessao === 'ETH'));
+      }
+      function fecharMenu() {
+        const fm = document.getElementById('floating-menu');
+        if (fm) fm.classList.add('hidden');
+      }
+      function onAcaoControle(acao) {
+        if (acao === 'reset') { location.reload(); return; }
+        if (acao === 'modo') { modo = (modo === 'auto' ? 'manual' : 'auto'); atualizarBotoes(); return; }
+        if (acao === 'timeframe') {
+          timeframe = (timeframe === '30s' ? 'M5' : '30s');
+          atualizarBotoes();
+          reconstruirHistorico();
+          fecharMenu();
+          return;
+        }
+        if (acao === 'sessao') {
+          if (timeframe !== 'M5') return; // ETH/RTH só funciona com M5
+          sessao = (sessao === 'RTH' ? 'ETH' : 'RTH');
+          atualizarBotoes();
+          reconstruirHistorico();
+          fecharMenu();
+          return;
+        }
+      }
+      document.querySelectorAll('[data-action]').forEach(btn => {
+        btn.addEventListener('click', (e) => { e.stopPropagation(); onAcaoControle(btn.dataset.action); });
+      });
+      const menuBtn = document.getElementById('menu-btn');
+      const floatingMenu = document.getElementById('floating-menu');
+      if (menuBtn && floatingMenu) {
+        menuBtn.addEventListener('click', (e) => { e.stopPropagation(); floatingMenu.classList.toggle('hidden'); });
+        floatingMenu.addEventListener('click', (e) => e.stopPropagation());
+      }
+      atualizarBotoes();
+
       // ===== Simulação em tempo real =====
       setInterval(() => {
+        if (modo === 'manual') return; // Manual: parado, só avança no clique
+        if (timeframe === 'M5') {
+          // M5 Auto: relógio simulado por contagem de ticks, não por relógio real.
+          // Cada candle leva 30 ticks = 30s reais, mas no eixo X pula 5 min.
+          if (document.hidden) return;
+          if (ticksNaVelaAtual >= 30) {
+            const nextTime = proximoTempoSessao(velaAtual.time);
+            const closeAnt = velaAtual.close;
+            velaAtual = { time: nextTime, open: closeAnt, high: closeAnt, low: closeAnt, close: closeAnt };
+            ultimoPreco = closeAnt;
+            ticksNaVelaAtual = 0;
+            velaAtualCompleta = false;
+            totalBarras++;
+            candleSeries.update(velaAtual);
+            aplicarJanela();
+          }
+          const precoAntesVariacao = ultimoPreco;
+          const variacao = (Math.random() - 0.5) * 0.6;
+          ultimoPreco = Number((ultimoPreco + variacao).toFixed(2));
+          velaAtual = { time: velaAtual.time, open: velaAtual.open, high: Math.max(velaAtual.high, ultimoPreco), low: Math.min(velaAtual.low, ultimoPreco), close: ultimoPreco };
+          ticksNaVelaAtual++;
+          if (ticksNaVelaAtual >= 30) velaAtualCompleta = true;
+          candleSeries.update(velaAtual);
+          if (orders.length) {
+            const executadas = [];
+            for (const o of orders) {
+              const cruzou = (precoAntesVariacao < o.price && ultimoPreco >= o.price) || (precoAntesVariacao > o.price && ultimoPreco <= o.price);
+              if (cruzou) executadas.push(o);
+            }
+            for (const o of executadas) {
+              addExecutedMarker(o.type, o.price, velaAtual.time);
+              removeOrder(o.id);
+            }
+          }
+          repositionAll();
+          return;
+        }
+        // 30s Auto: igual à v17, relógio real + backfill
         const agora = Math.floor(Date.now() / 1000);
         const criouNovaVela = preencherGap(agora);
         if (criouNovaVela) aplicarJanela();
-        // Aba oculta: NÃO aplica tick. O setInterval estrangulado rodaria 1x/min
-        // e criaria velas de 1 tick (h=c, o=l). Deixa o backfill simular 30 ticks
-        // quando a aba voltar, via visibilitychange/focus.
         if (document.hidden) return;
         const precoAntesVariacao = ultimoPreco;
         const variacao = (Math.random() - 0.5) * 0.6;
@@ -422,9 +692,6 @@
         velaAtual = { time: velaAtual.time, open: velaAtual.open, high: Math.max(velaAtual.high, ultimoPreco), low: Math.min(velaAtual.low, ultimoPreco), close: ultimoPreco };
         ticksNaVelaAtual++;
         candleSeries.update(velaAtual);
-
-        // Execução do tick atual: só o movimento deste tick (o backfill já
-        // verificou vela por vela as ordens do período inativo)
         if (orders.length) {
           const executadas = [];
           for (const o of orders) {
