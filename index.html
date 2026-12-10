@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>SimTrading v14</title>
+  <title>SimTrading v16</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -82,19 +82,29 @@
         borderVisible: false, wickUpColor: 'rgb(0, 191, 255)', wickDownColor: 'rgb(255, 0, 0)',
       });
 
-      // Histórico inicial
+      // Histórico inicial + real-time + backfill usam a MESMA simulação:
+      // 30 cálculos por candle, 1 por segundo, cada um (rand-0.5)*0.6.
+      // Assim todo candle tem a mesma estatística, não importa como foi criado.
       const INTERVALO_VELA = 30;
+      function simularVelaCompleta(tempo, precoAbertura) {
+        const open = Number(Number(precoAbertura).toFixed(2));
+        let preco = open;
+        let high = open, low = open;
+        for (let i = 0; i < 30; i++) {
+          preco = Number((preco + (Math.random() - 0.5) * 0.6).toFixed(2));
+          if (preco > high) high = preco;
+          if (preco < low) low = preco;
+        }
+        return { time: tempo, open, high, low, close: preco };
+      }
       const agoraAlinhado = Math.floor(Date.now() / 1000 / INTERVALO_VELA) * INTERVALO_VELA;
       let tempoVela = agoraAlinhado - (INTERVALO_VELA * 99);
       let ultimoPreco = 100.0;
       const dadosIniciais = [];
       for (let i = 0; i < 100; i++) {
-        const open = ultimoPreco;
-        const close = Number((open + (Math.random() - 0.5) * 2).toFixed(2));
-        const high = Number((Math.max(open, close) + Math.random() * 0.8).toFixed(2));
-        const low = Number((Math.min(open, close) - Math.random() * 0.8).toFixed(2));
-        dadosIniciais.push({ time: tempoVela, open, high, low, close });
-        ultimoPreco = close;
+        const vela = simularVelaCompleta(tempoVela, ultimoPreco);
+        dadosIniciais.push(vela);
+        ultimoPreco = vela.close;
         tempoVela += INTERVALO_VELA;
       }
       candleSeries.setData(dadosIniciais);
@@ -104,6 +114,7 @@
       const isVertical = () => window.matchMedia('(orientation: portrait)').matches;
       const qtdVisivel = () => isVertical() ? VELAS_VERTICAL : VELAS_HORIZONTAL;
       let velaAtual = dadosIniciais[dadosIniciais.length - 1];
+      let ticksNaVelaAtual = 0; // quantos ticks de 1s a vela atual já recebeu
       function aplicarJanela() {
         const qtd = qtdVisivel();
         const ultimoTempo = velaAtual.time;
@@ -324,30 +335,100 @@
       chart.timeScale().subscribeVisibleLogicalRangeChange(() => repositionAll());
       window.addEventListener('resize', () => repositionAll());
 
+      // ===== Backfill do período inativo =====
+      // NÃO usa mais gerarVelaHistorica de 1 cálculo. Usa simularVelaCompleta,
+      // definida lá em cima: 30 cálculos por candle, igual ao real-time.
+
+      function verificarExecucaoNaVela(v) {
+        if (!orders.length) return;
+        const executadas = [];
+        for (const o of orders) {
+          if (v.low <= o.price && o.price <= v.high) executadas.push(o);
+        }
+        for (const o of executadas) {
+          addExecutedMarker(o.type, o.price, v.time);
+          removeOrder(o.id);
+        }
+      }
+
+      // Preenche todo o gap quando a aba volta. Retorna true se nasceu vela nova.
+      // - 1 intervalo perdido = virada normal: só cria a vela atual chapada
+      // - >1 intervalo = aba inativa: os intervalos totalmente passados viram
+      //   candles completos (como o histórico inicial), só o intervalo em
+      //   curso fica chapado para recomeçar a formação tick a tick.
+      function preencherGap(agora) {
+        const agoraAlinhado = Math.floor(agora / INTERVALO_VELA) * INTERVALO_VELA;
+        if (agoraAlinhado <= velaAtual.time) return false;
+        const intervalosPerdidos = (agoraAlinhado - velaAtual.time) / INTERVALO_VELA;
+        if (intervalosPerdidos === 1) {
+          // Virada normal: a vela anterior teve seus 30 ticks, só abre a nova chapada
+          const closeAnterior = velaAtual.close;
+          velaAtual = { time: agoraAlinhado, open: closeAnterior, high: closeAnterior, low: closeAnterior, close: closeAnterior };
+          ultimoPreco = closeAnterior;
+          ticksNaVelaAtual = 0;
+          candleSeries.update(velaAtual);
+          return true;
+        }
+        // Gap > 1: a vela que estava aberta ficou incompleta (o navegador
+        // estrangula o setInterval em aba inativa para ~1/min, então ela teria
+        // só 1 tick e ficaria com h=c e o=l). Regenera ela inteira com 30 ticks.
+        const velaAnteriorCompleta = simularVelaCompleta(velaAtual.time, velaAtual.open);
+        velaAtual = velaAnteriorCompleta;
+        ultimoPreco = velaAnteriorCompleta.close;
+        candleSeries.update(velaAnteriorCompleta);
+        verificarExecucaoNaVela(velaAnteriorCompleta);
+        // Velas totalmente perdidas: cada uma com 30 cálculos, igual ao real-time
+        for (let i = 1; i < intervalosPerdidos; i++) {
+          const tempoPreenchido = velaAtual.time + INTERVALO_VELA;
+          const velaPreenchida = simularVelaCompleta(tempoPreenchido, velaAtual.close);
+          velaAtual = velaPreenchida;
+          ultimoPreco = velaPreenchida.close;
+          candleSeries.update(velaPreenchida);
+          verificarExecucaoNaVela(velaPreenchida);
+        }
+        const closeAnterior = velaAtual.close;
+        velaAtual = { time: agoraAlinhado, open: closeAnterior, high: closeAnterior, low: closeAnterior, close: closeAnterior };
+        ultimoPreco = closeAnterior;
+        ticksNaVelaAtual = 0;
+        candleSeries.update(velaAtual);
+        return true;
+      }
+
+      // Reativação: preenche na hora, sem esperar o próximo tick de 1s
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) return;
+        const agora = Math.floor(Date.now() / 1000);
+        if (preencherGap(agora)) aplicarJanela();
+        repositionAll();
+      });
+      window.addEventListener('focus', () => {
+        const agora = Math.floor(Date.now() / 1000);
+        if (preencherGap(agora)) aplicarJanela();
+        repositionAll();
+      });
+
       // ===== Simulação em tempo real =====
       setInterval(() => {
         const agora = Math.floor(Date.now() / 1000);
-        const precoAntesDoTick = ultimoPreco;
-        let criouNovaVela = false;
-        while (agora >= velaAtual.time + INTERVALO_VELA) {
-          const closeAnterior = velaAtual.close;
-          const novoTempo = velaAtual.time + INTERVALO_VELA;
-          velaAtual = { time: novoTempo, open: closeAnterior, high: closeAnterior, low: closeAnterior, close: closeAnterior };
-          ultimoPreco = closeAnterior;
-          candleSeries.update(velaAtual);
-          criouNovaVela = true;
-        }
+        const criouNovaVela = preencherGap(agora);
         if (criouNovaVela) aplicarJanela();
+        // Aba oculta: NÃO aplica tick. O setInterval estrangulado rodaria 1x/min
+        // e criaria velas de 1 tick (h=c, o=l). Deixa o backfill simular 30 ticks
+        // quando a aba voltar, via visibilitychange/focus.
+        if (document.hidden) return;
+        const precoAntesVariacao = ultimoPreco;
         const variacao = (Math.random() - 0.5) * 0.6;
         ultimoPreco = Number((ultimoPreco + variacao).toFixed(2));
         velaAtual = { time: velaAtual.time, open: velaAtual.open, high: Math.max(velaAtual.high, ultimoPreco), low: Math.min(velaAtual.low, ultimoPreco), close: ultimoPreco };
+        ticksNaVelaAtual++;
         candleSeries.update(velaAtual);
 
-        // Execução: se o preço cruzou a linha no tick, a linha some e aparece o triângulo
+        // Execução do tick atual: só o movimento deste tick (o backfill já
+        // verificou vela por vela as ordens do período inativo)
         if (orders.length) {
           const executadas = [];
           for (const o of orders) {
-            const cruzou = (precoAntesDoTick < o.price && ultimoPreco >= o.price) || (precoAntesDoTick > o.price && ultimoPreco <= o.price);
+            const cruzou = (precoAntesVariacao < o.price && ultimoPreco >= o.price) || (precoAntesVariacao > o.price && ultimoPreco <= o.price);
             if (cruzou) executadas.push(o);
           }
           for (const o of executadas) {
