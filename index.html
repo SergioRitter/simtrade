@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>SimTrading v0.24</title>
+  <title>SimTrading v27</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -15,7 +15,7 @@
     .faixa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; text-align: center; background: #16213a; color: #94a3b8; font-size: 12px; line-height: 1.4; }
     .faixa strong { color: #e2e8f0; font-size: 13px; font-weight: 600; }
     .faixa span { border: 1px dashed #334155; border-radius: 8px; padding: 6px 10px; }
-    #side-panel { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px; background: #16213a; color: #94a3b8; border-left: 1px solid #1e293b; }
+    #side-panel { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px; background: #16213a; color: #94a3b8; border-left: 1px solid #1e293b; overflow-y: auto; }
     #top-bar { border-bottom: 1px solid #1e293b; flex-direction: row; justify-content: space-between; align-items: center; padding: 0 12px; }
     #bottom-bar { border-top: 1px solid #1e293b; }
     .top-title { color: #e2e8f0; font-size: 14px; font-weight: 700; }
@@ -32,6 +32,26 @@
     .ctrl-btn[data-action="reset"] .ctrl-label { color: #475569; }
     .ctrl-btn[data-action="reset"] .ctrl-value { font-size: 15px; }
     .ctrl-btn.disabled, .ctrl-btn:disabled { opacity: .38; pointer-events: none; }
+    /* V26 - Trade: Open/Closed + Buy Mkt / Qty / Sell Mkt / Close */
+    .trade-info { display: flex; flex-direction: column; gap: 2px; text-align: center; }
+    .trade-info .trade-line { font-size: 13px; font-weight: 700; color: #e2e8f0; }
+    .trade-info .trade-line span { font-weight: 800; }
+    .trade-info-top { display: flex; flex-direction: column; gap: 1px; text-align: center; line-height: 1.25; }
+    .trade-info-top .trade-line { font-size: 11px; font-weight: 700; color: #e2e8f0; white-space: nowrap; }
+    .trade-spacer { flex: 1; }
+    .trade-section { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #334155; padding-top: 10px; }
+    .trade-row { display: flex; gap: 6px; align-items: stretch; }
+    .trade-btn-buy, .trade-btn-sell { flex: 1; padding: 10px 4px; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; color: #0f172a; }
+    .trade-btn-buy { background: #7dd3fc; }
+    .trade-btn-sell { background: #fda4af; }
+    .trade-btn-buy:active, .trade-btn-sell:active { filter: brightness(1.1); }
+    .trade-qty { display: flex; align-items: center; gap: 2px; background: #e2e8f0; border-radius: 8px; padding: 2px; }
+    .trade-qty button { width: 28px; height: 32px; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 18px; font-weight: 800; cursor: pointer; color: #0f172a; line-height: 1; }
+    .trade-qty .qty-value { min-width: 24px; text-align: center; font-weight: 800; font-size: 15px; color: #0f172a; }
+    .trade-btn-close { width: 100%; padding: 10px; background: #e2e8f0; color: #0f172a; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; }
+    .trade-btn-close:active { filter: brightness(0.95); }
+    #bottom-bar.trade-bar { flex-direction: column; justify-content: center; gap: 6px; padding: 8px 12px; background: #16213a; }
+
     /* Menu flutuante vertical */
     #floating-menu { position: absolute; top: 0; right: 0; height: 100%; width: min(68%, 280px); background: #16213a; border-left: 1px solid #334155; box-shadow: -8px 0 24px rgba(0,0,0,.45); z-index: 50; display: flex; flex-direction: column; gap: 10px; padding: 12px; transition: transform .18s ease; }
     #floating-menu.hidden { transform: translateX(110%); pointer-events: none; }
@@ -45,8 +65,9 @@
     }
     @media (orientation: portrait) {
       #layout { flex-direction: column; }
-      #top-bar, #bottom-bar { flex: 0 0 10%; height: 10%; width: 100%; display: flex; }
-      #chart-area { flex: 0 0 80%; height: 80%; width: 100%; }
+      #top-bar { flex: 0 0 10%; height: 10%; width: 100%; display: flex; }
+      #bottom-bar { flex: 0 0 15%; height: 15%; width: 100%; display: flex; }
+      #chart-area { flex: 0 0 75%; height: 75%; width: 100%; }
       #side-panel { display: none; }
     }
 
@@ -82,13 +103,23 @@
     #chart-container a[href*="tradingview"] { display: none !important; }
     #brand-sergio { position: absolute; left: 10px; bottom: 34px; z-index: 40; pointer-events: none; font-size: 11px; letter-spacing: .04em; color: #64748b; background: rgba(15,23,42,.65); padding: 3px 7px; border-radius: 6px; }
     .exec-marker { position: absolute; width: 0; height: 0; pointer-events: none; }
+    /* V27: compra = branco para cima, venda = amarelo para baixo */
     .exec-marker.buy { border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
-    .exec-marker.sell { border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+    .exec-marker.sell { border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid #facc15; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+    /* V27 - Linha do preço médio da posição aberta: dourada, como na imagem de referência */
+    .pos-line { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; }
+    .pos-line-bar { position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: #eab308; }
+    .pos-left { position: absolute; left: 10px; top: -13px; display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+    .pos-badge-main { background: #eab308; color: #0f172a; font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+    .pos-badge-pnl { color: #fff; font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+    .pos-close { width: 24px; height: 24px; background: #b91c1c; color: #fff; border: 1px solid #fecaca; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 800; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0; }
+    .pos-close:active { background: #7f1d1d; }
+    .pos-price-label { position: absolute; right: 0; top: -13px; background: #eab308; color: #0f172a; font-size: 12px; font-weight: 700; padding: 4px 8px 4px 14px; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 4px rgba(0,0,0,.35); clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); }
   </style>
 </head>
 <body>
   <div id="layout">
-    <div id="top-bar" class="faixa"><span class="top-title">SimTrading v23</span><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
+    <div id="top-bar" class="faixa"><span class="top-title">SimTrading v27</span><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
     <main id="chart-area"><div id="chart-container"></div><div id="brand-sergio">www.SergioRitter.com</div>
       <div id="floating-menu" class="hidden">
         <div class="menu-title">Controles</div>
@@ -103,8 +134,25 @@
       <button class="ctrl-btn" data-action="modo"><span class="ctrl-label">Auto / Manual</span><span class="ctrl-value">Auto</span></button>
       <button class="ctrl-btn" data-action="timeframe"><span class="ctrl-label">30s / M5</span><span class="ctrl-value">30s</span></button>
       <button class="ctrl-btn disabled" data-action="sessao" disabled><span class="ctrl-label">ETH / RTH</span><span class="ctrl-value">RTH</span></button>
+      <div class="trade-spacer"></div>
+      <div class="trade-section">
+        <div class="trade-info"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div>
+        <div class="trade-row">
+          <button class="trade-btn-buy" data-trade="buy">Buy Mkt</button>
+          <div class="trade-qty"><button data-trade="qty-minus">-</button><span class="qty-value">1</span><button data-trade="qty-plus">+</button></div>
+          <button class="trade-btn-sell" data-trade="sell">Sell Mkt</button>
+        </div>
+        <button class="trade-btn-close" data-trade="close">Close</button>
+      </div>
     </aside>
-    <div id="bottom-bar" class="faixa"><strong>Faixa inferior &middot; 10%</strong><span>Reservado para futuras funcionalidades</span></div>
+    <div id="bottom-bar" class="trade-bar">
+      <div class="trade-row">
+        <button class="trade-btn-buy" data-trade="buy">Buy Mkt</button>
+        <div class="trade-qty"><button data-trade="qty-minus">-</button><span class="qty-value">1</span><button data-trade="qty-plus">+</button></div>
+        <button class="trade-btn-sell" data-trade="sell">Sell Mkt</button>
+      </div>
+      <button class="trade-btn-close" data-trade="close">Close</button>
+    </div>
   </div>
   <script>
     window.addEventListener('DOMContentLoaded', () => {
@@ -114,7 +162,10 @@
         layout: { background: { color: 'rgb(15, 23, 42)' }, textColor: 'rgb(203, 213, 225)' },
         grid: { vertLines: { visible: false }, horzLines: { visible: false } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Hidden },
-        rightPriceScale: { visible: true },
+        // V24 - Margens simétricas: padrão do Lightweight é top 0.2 / bottom 0.1, por isso
+        // o espaço acima do candle mais alto parecia maior que abaixo do mais baixo.
+        // Agora top 0.1 / bottom 0.1, igual dos dois lados.
+        rightPriceScale: { visible: true, scaleMargins: { top: 0.1, bottom: 0.1 } },
         leftPriceScale: { visible: false },
         timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 2 },
       });
@@ -125,38 +176,38 @@
 
       // ===== V18 - ESTADO DOS CONTROLES =====
       // modo: 'auto' = 1 tick/s + 1 candle/30s | 'manual' = parado, 1 clique = 1 candle completo (30 ticks)
-      // timeframe: '30s' = tempo real | 'M5' = só exibição, continua 30 ticks mas eixo X pula de 5 em 5 min
-      // sessao: só vale com M5. RTH = início 9:00, ETH = início 19:00. Horário simulado, sem fuso.
+      // timeframe: '30s' = início no relógio real, depois tempo simulado | 'M5' = só exibição, continua 30 ticks mas eixo X pula de 5 em 5 min
+      // sessao: só vale com M5. RTH = 9:00-18:00, ETH = 0:00-23:59 24h. Horário simulado, sem fuso.
       let modo = 'auto';
       let timeframe = '30s';
       let sessao = 'RTH';
-      let velaAtualCompleta = true; // 30s: histórico já completo. M5: vela viva chapada começa incompleta.
+      let velaAtualCompleta = false; // V25: vela viva começa chapada e incompleta, em 30s e M5.
       function getExibicao() { return timeframe === 'M5' ? 300 : 30; }
       // V19 - Correção de fuso: o gráfico exibe o tempo em UTC.
       // Antes usava setHours local (9h São Paulo = 12h UTC), por isso a primeira
       // barra depois do histórico aparecia em 12:00 / 22:00 e a barra de 9:00 ficava
       // 36 barras antes da última (3h = 36 x 5min). Agora usa Date.UTC para a
-      // barra de 9:00 aparecer como 9:00 e a de 19:00 como 19:00.
+      // barra de 9:00 aparecer como 9:00 e a de 0:00 (ETH) como 0:00.
       function getSessionStart() {
         const agora = new Date();
-        const h = sessao === 'RTH' ? 9 : 19;
+        // V25: ETH agora é 0:00-23:59, 24h. RTH continua 9:00.
+        const h = sessao === 'RTH' ? 9 : 0;
         return Math.floor(Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate(), h, 0, 0) / 1000);
       }
-      // V20 - Sessão: histórico e candles vivos pulam o fora da sessão.
-      // RTH: 09:00-18:00, última barra 17:55. ETH: 19:00-18:00, última barra 17:55, gap 18:00-19:00.
-      // Antes: histórico contínuo 08:55, 08:50... Agora: antes de 09:00 vem 17:55 do dia anterior,
-      // antes de 19:00 vem 17:55 do mesmo dia, e assim retroagindo, sempre pulando o gap.
+      // V20 - Sessão: histórico e candles vivos pulam o fora da sessão (só RTH).
+      // RTH: 09:00-18:00, última barra 17:55. Antes de 09:00 vem 17:55 do dia anterior, e assim retroagindo, pulando o gap.
+      // V25 - ETH: 00:00-23:59, 24h, sem gap. Todo minuto está dentro da sessão, histórico contínuo.
       function minutosDoDiaUTC(ts) { const d = new Date(ts * 1000); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
       function dentroSessao(ts) {
+        if (sessao === 'ETH') return true; // 24h, 0:00-23:59
         const m = minutosDoDiaUTC(ts);
-        if (sessao === 'RTH') return m >= 540 && m < 1080; // 09:00 <= m < 18:00
-        return m >= 1140 || m < 1080; // ETH: 19:00+ ou < 18:00, gap 18:00-19:00
+        return m >= 540 && m < 1080; // RTH: 09:00 <= m < 18:00
       }
       function proximoTempoSessao(ts) { let n = ts + 300; while (!dentroSessao(n)) n += 300; return n; }
       function anteriorTempoSessao(ts) { let p = ts - 300; while (!dentroSessao(p)) p -= 300; return p; }
       let totalBarras = 0; // para janela lógica em M5 (com gap, range por tempo mostraria buraco)
 
-      // Histórico inicial + real-time + backfill usam a MESMA simulação:
+      // Histórico inicial + real-time usam a MESMA simulação:
       // 30 cálculos por candle, 1 por segundo, cada um (rand-0.5)*0.6.
       // Assim todo candle tem a mesma estatística, não importa como foi criado.
       const INTERVALO_VELA = 30;
@@ -171,16 +222,21 @@
         }
         return { time: tempo, open, high, low, close: preco };
       }
+      // V25 - 30s: início = relógio real alinhado, depois tempo SIMULADO a partir daí, igual ao MT.
+      // Histórico: 99 velas completas antes do início + 1 vela viva chapada no início.
+      // Aba inativa pausa, ao voltar retoma do mesmo tick, sem backfill e sem pular para o relógio real.
       const agoraAlinhado = Math.floor(Date.now() / 1000 / INTERVALO_VELA) * INTERVALO_VELA;
       let tempoVela = agoraAlinhado - (INTERVALO_VELA * 99);
-      let ultimoPreco = 500.0;
+      let ultimoPreco = 1000.0;
       const dadosIniciais = [];
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 99; i++) {
         const vela = simularVelaCompleta(tempoVela, ultimoPreco);
         dadosIniciais.push(vela);
         ultimoPreco = vela.close;
         tempoVela += INTERVALO_VELA;
       }
+      // Vela viva chapada no início
+      dadosIniciais.push({ time: agoraAlinhado, open: ultimoPreco, high: ultimoPreco, low: ultimoPreco, close: ultimoPreco });
       candleSeries.setData(dadosIniciais);
       totalBarras = dadosIniciais.length;
 
@@ -228,6 +284,146 @@
       let longPressFired = false;
       let draggingOrder = null;
 
+      // ===== V26 - POSIÇÃO ÚNICA LÍQUIDA + OPEN / CLOSED =====
+      // posQty > 0 comprado, < 0 vendido, 0 zerado. posAvg = preço médio da posição aberta.
+      // closedPnL = realizado acumulado de posições já fechadas. Open = não realizado sobre último preço.
+      // Quantidade do seletor (- 1 +) é usada no Buy/Sell Mkt e na criação da ordem pendente.
+      let quantidade = 1;
+      let posQty = 0;
+      let posAvg = 0;
+      let closedPnL = 0;
+      let posLine = null; // V27: DOM da linha do preço médio {el, badgeMain, badgePnl, priceEl}
+      function fmtMoney(val) {
+        const a = Math.abs(val);
+        if (val > 0) return '+$ ' + a.toFixed(2);
+        if (val < 0) return '-$ ' + a.toFixed(2);
+        return '$ 0.00';
+      }
+      function calcOpenPnL() {
+        if (posQty === 0) return 0;
+        if (posQty > 0) return (ultimoPreco - posAvg) * posQty;
+        return (posAvg - ultimoPreco) * (-posQty);
+      }
+      function atualizarTradeUI() {
+        const openPnL = calcOpenPnL();
+        document.querySelectorAll('.open-value').forEach(el => {
+          el.textContent = fmtMoney(openPnL);
+          el.style.color = openPnL > 0 ? '#22c55e' : openPnL < 0 ? '#ef4444' : '#94a3b8';
+        });
+        document.querySelectorAll('.closed-value').forEach(el => {
+          el.textContent = fmtMoney(closedPnL);
+          el.style.color = closedPnL > 0 ? '#22c55e' : closedPnL < 0 ? '#ef4444' : '#94a3b8';
+        });
+        document.querySelectorAll('.qty-value').forEach(el => { el.textContent = String(quantidade); });
+        if (typeof atualizarLinhaPosicao === 'function') atualizarLinhaPosicao();
+      }
+      // Aplica compra/venda com netting: soma, média, fecha, ou vira a posição.
+      // Ex: comprado 1 + compra 2 => comprado 3 com média dos 3.
+      // Comprado 1 + venda 1 => zera, realizado vai para Closed.
+      // Comprado 1 + venda 2 => zera 1 e fica vendido 1 a preço da venda.
+      function aplicarTrade(tipo, preco, qty) {
+        const p = Number(preco);
+        const q = Math.max(1, Math.floor(Number(qty) || 1));
+        if (tipo === 'buy') {
+          if (posQty >= 0) {
+            const novoQty = posQty + q;
+            posAvg = novoQty === 0 ? 0 : (posQty * posAvg + q * p) / novoQty;
+            posQty = novoQty;
+          } else {
+            const shortAbs = -posQty;
+            if (q <= shortAbs) {
+              closedPnL += (posAvg - p) * q;
+              posQty += q;
+              if (posQty === 0) posAvg = 0;
+            } else {
+              closedPnL += (posAvg - p) * shortAbs;
+              posQty = q - shortAbs;
+              posAvg = p;
+            }
+          }
+        } else {
+          if (posQty <= 0) {
+            const novoAbs = -posQty + q;
+            posAvg = novoAbs === 0 ? 0 : ((-posQty) * posAvg + q * p) / novoAbs;
+            posQty = -novoAbs;
+          } else {
+            if (q <= posQty) {
+              closedPnL += (p - posAvg) * q;
+              posQty -= q;
+              if (posQty === 0) posAvg = 0;
+            } else {
+              closedPnL += (p - posAvg) * posQty;
+              posQty = -(q - posQty);
+              posAvg = p;
+            }
+          }
+        }
+        atualizarTradeUI();
+      }
+      function fecharTudo() {
+        // Close: fecha posição aberta se tiver (Open -> Closed) e cancela todas as ordens pendentes.
+        if (posQty !== 0) {
+          closedPnL += calcOpenPnL();
+          posQty = 0;
+          posAvg = 0;
+        }
+        for (const o of [...orders]) removeOrder(o.id);
+        atualizarTradeUI();
+      }
+      function resetTrade() {
+        posQty = 0; posAvg = 0; closedPnL = 0;
+        atualizarTradeUI();
+      }
+
+      // ===== V27 - LINHA DO PREÇO MÉDIO DA POSIÇÃO ABERTA =====
+      // Linha dourada no preço médio ponderado pelo volume. Selo: B/S + qtd + Open atual + X.
+      // Ex: B 1 +$ 2.00. X = mesmo que Close: fecha posição e cancela ordens pendentes.
+      // Some quando posição zera (Close, X, ou troca de timeframe/sessão). Atualiza a cada tick.
+      function ensurePosLine() {
+        if (posLine) return posLine;
+        const el = document.createElement('div');
+        el.className = 'pos-line';
+        const bar = document.createElement('div');
+        bar.className = 'pos-line-bar';
+        const left = document.createElement('div');
+        left.className = 'pos-left';
+        const badgeMain = document.createElement('span');
+        badgeMain.className = 'pos-badge-main';
+        const badgePnl = document.createElement('span');
+        badgePnl.className = 'pos-badge-pnl';
+        const btnX = document.createElement('button');
+        btnX.className = 'pos-close';
+        btnX.textContent = 'X';
+        btnX.title = 'Fechar posição e cancelar ordens';
+        btnX.addEventListener('click', (ev) => { ev.stopPropagation(); fecharTudo(); });
+        btnX.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+        left.appendChild(badgeMain);
+        left.appendChild(badgePnl);
+        left.appendChild(btnX);
+        const priceEl = document.createElement('div');
+        priceEl.className = 'pos-price-label';
+        el.appendChild(bar); el.appendChild(left); el.appendChild(priceEl);
+        ordersLayer.appendChild(el);
+        posLine = { el, badgeMain, badgePnl, priceEl };
+        return posLine;
+      }
+      function atualizarLinhaPosicao() {
+        if (posQty === 0) {
+          if (posLine) { posLine.el.remove(); posLine = null; }
+          return;
+        }
+        const pl = ensurePosLine();
+        const openPnL = calcOpenPnL();
+        pl.badgeMain.textContent = (posQty > 0 ? 'B ' : 'S ') + Math.abs(posQty);
+        pl.badgePnl.textContent = fmtMoney(openPnL);
+        pl.badgePnl.style.background = openPnL > 0 ? '#16a34a' : openPnL < 0 ? '#dc2626' : '#64748b';
+        pl.priceEl.textContent = fmt(posAvg);
+        const y = yFromPrice(posAvg);
+        if (y === null || y === undefined) { pl.el.style.display = 'none'; return; }
+        pl.el.style.display = 'block';
+        pl.el.style.top = y + 'px';
+      }
+
       const COR = { buy: '#16a34a', sell: '#dc2626' };
       const fmt = (p) => Number(p).toFixed(2);
 
@@ -239,7 +435,8 @@
       function yFromPrice(p) { return candleSeries.priceToCoordinate(p); }
 
       function createOrder(type, price) {
-        const order = { id: ++orderSeq, type, price: Number(Number(price).toFixed(2)), volume: 1 };
+        // V26: volume da ordem pendente = quantidade do seletor no momento da criação.
+        const order = { id: ++orderSeq, type, price: Number(Number(price).toFixed(2)), volume: quantidade };
         const el = document.createElement('div');
         el.className = 'order-line';
         el.dataset.id = order.id;
@@ -251,7 +448,7 @@
         const badge = document.createElement('span');
         badge.className = 'order-badge';
         badge.style.background = COR[type];
-        // Rótulo: B 1 = compra, C 1 = venda. Volume fixo 1 por enquanto.
+        // Rótulo: B 2 = compra 2, S 1 = venda 1. Volume = seletor - 1 + no momento da criação.
         badge.textContent = (type === 'buy' ? 'B ' : 'S ') + order.volume;
         const btnX = document.createElement('button');
         btnX.className = 'order-close';
@@ -287,14 +484,22 @@
         if (idx >= 0) { orders[idx].el.remove(); orders.splice(idx, 1); }
       }
 
-      function addExecutedMarker(type, price, time) {
-        const el = document.createElement('div');
-        el.className = 'exec-marker ' + type;
-        ordersLayer.appendChild(el);
-        const m = { type, price, time, el };
-        executedMarkers.push(m);
+      // V27: 1 triângulo por contrato. Ex: venda 2 => 2 triângulos para baixo, lado a lado centrados no candle.
+      // Compra = branco para cima, venda = amarelo para baixo, ponta exatamente no preço executado.
+      function addExecutedMarker(type, price, time, qty) {
+        const q = Math.max(1, Math.floor(Number(qty) || 1));
+        const criados = [];
+        for (let i = 0; i < q; i++) {
+          const el = document.createElement('div');
+          el.className = 'exec-marker ' + type;
+          ordersLayer.appendChild(el);
+          const offsetX = (i - (q - 1) / 2) * 18;
+          const m = { type, price, time, el, offsetX };
+          executedMarkers.push(m);
+          criados.push(m);
+        }
         repositionAll();
-        return m;
+        return criados;
       }
 
       function repositionAll() {
@@ -311,10 +516,16 @@
           const x = chart.timeScale().timeToCoordinate(m.time);
           if (y === null || y === undefined || x === null || x === undefined) { m.el.style.display = 'none'; continue; }
           m.el.style.display = 'block';
-          m.el.style.left = (x - 8) + 'px';
+          m.el.style.left = (x + (m.offsetX || 0) - 8) + 'px';
           // Ponta do triângulo exatamente no preço executado
           if (m.type === 'buy') { m.el.style.top = y + 'px'; }
           else { m.el.style.top = (y - 12) + 'px'; }
+        }
+        // V27: linha do preço médio acompanha scroll/zoom como as ordens
+        if (posLine && posQty !== 0) {
+          const yPos = yFromPrice(posAvg);
+          if (yPos === null || yPos === undefined) { posLine.el.style.display = 'none'; }
+          else { posLine.el.style.display = 'block'; posLine.el.style.top = yPos + 'px'; }
         }
         if (preview) {
           const y = yFromPrice(preview.price);
@@ -369,7 +580,7 @@
 
       // ----- Long-press 500ms, sem mover > 8px -----
       container.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('.order-handle, .order-close, .preview-btn')) return;
+        if (e.target.closest('.order-handle, .order-close, .pos-close, .preview-btn')) return;
         // Menu flutuante aberto (vertical): primeiro clique fora fecha o menu, não avança candle nem abre prévia
         const fm = document.getElementById('floating-menu');
         if (fm && !fm.classList.contains('hidden')) { fm.classList.add('hidden'); return; }
@@ -400,7 +611,7 @@
       // Clique curto no gráfico em Manual = avança 1 candle completo (30 ticks) e para.
       // Long-press (preview) não avança. Clique que fechou menu / prévia também não avança.
       container.addEventListener('pointerup', (e) => {
-        if (e.target.closest('.order-handle, .order-close, .preview-btn')) return;
+        if (e.target.closest('.order-handle, .order-close, .pos-close, .preview-btn')) return;
         if (modo !== 'manual') return;
         if (longPressFired || longPressMoved) return;
         if (!longPressStart) return;
@@ -436,10 +647,6 @@
       chart.timeScale().subscribeVisibleLogicalRangeChange(() => repositionAll());
       window.addEventListener('resize', () => repositionAll());
 
-      // ===== Backfill do período inativo =====
-      // NÃO usa mais gerarVelaHistorica de 1 cálculo. Usa simularVelaCompleta,
-      // definida lá em cima: 30 cálculos por candle, igual ao real-time.
-
       function verificarExecucaoNaVela(v) {
         if (!orders.length) return;
         const executadas = [];
@@ -447,67 +654,20 @@
           if (v.low <= o.price && o.price <= v.high) executadas.push(o);
         }
         for (const o of executadas) {
-          addExecutedMarker(o.type, o.price, v.time);
+          // V26: ordem pendente executada vira posição, não é só visual.
+          // V27: 1 triângulo por contrato do volume da ordem.
+          addExecutedMarker(o.type, o.price, v.time, o.volume);
+          aplicarTrade(o.type, o.price, o.volume);
           removeOrder(o.id);
         }
       }
 
-      // Preenche todo o gap quando a aba volta. Retorna true se nasceu vela nova.
-      // - 1 intervalo perdido = virada normal: só cria a vela atual chapada
-      // - >1 intervalo = aba inativa: os intervalos totalmente passados viram
-      //   candles completos (como o histórico inicial), só o intervalo em
-      //   curso fica chapado para recomeçar a formação tick a tick.
-      function preencherGap(agora) {
-        if (timeframe !== '30s') return false; // M5: tempo simulado, não acompanha relógio real
-        const agoraAlinhado = Math.floor(agora / INTERVALO_VELA) * INTERVALO_VELA;
-        if (agoraAlinhado <= velaAtual.time) return false;
-        const intervalosPerdidos = (agoraAlinhado - velaAtual.time) / INTERVALO_VELA;
-        if (intervalosPerdidos === 1) {
-          // Virada normal: a vela anterior teve seus 30 ticks, só abre a nova chapada
-          const closeAnterior = velaAtual.close;
-          velaAtual = { time: agoraAlinhado, open: closeAnterior, high: closeAnterior, low: closeAnterior, close: closeAnterior };
-          ultimoPreco = closeAnterior;
-          ticksNaVelaAtual = 0;
-          candleSeries.update(velaAtual);
-          return true;
-        }
-        // Gap > 1: a vela que estava aberta ficou incompleta (o navegador
-        // estrangula o setInterval em aba inativa para ~1/min, então ela teria
-        // só 1 tick e ficaria com h=c e o=l). Regenera ela inteira com 30 ticks.
-        const velaAnteriorCompleta = simularVelaCompleta(velaAtual.time, velaAtual.open);
-        velaAtual = velaAnteriorCompleta;
-        ultimoPreco = velaAnteriorCompleta.close;
-        candleSeries.update(velaAnteriorCompleta);
-        verificarExecucaoNaVela(velaAnteriorCompleta);
-        // Velas totalmente perdidas: cada uma com 30 cálculos, igual ao real-time
-        for (let i = 1; i < intervalosPerdidos; i++) {
-          const tempoPreenchido = velaAtual.time + INTERVALO_VELA;
-          const velaPreenchida = simularVelaCompleta(tempoPreenchido, velaAtual.close);
-          velaAtual = velaPreenchida;
-          ultimoPreco = velaPreenchida.close;
-          candleSeries.update(velaPreenchida);
-          verificarExecucaoNaVela(velaPreenchida);
-        }
-        const closeAnterior = velaAtual.close;
-        velaAtual = { time: agoraAlinhado, open: closeAnterior, high: closeAnterior, low: closeAnterior, close: closeAnterior };
-        ultimoPreco = closeAnterior;
-        ticksNaVelaAtual = 0;
-        candleSeries.update(velaAtual);
-        return true;
-      }
-
-      // Reativação: preenche na hora, sem esperar o próximo tick de 1s
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) return;
-        const agora = Math.floor(Date.now() / 1000);
-        if (preencherGap(agora)) aplicarJanela();
-        repositionAll();
-      });
-      window.addEventListener('focus', () => {
-        const agora = Math.floor(Date.now() / 1000);
-        if (preencherGap(agora)) aplicarJanela();
-        repositionAll();
-      });
+      // ===== V25 - SEM BACKFILL: tempo simulado em 30s e M5 =====
+      // Antes o 30s usava o relógio real e preenchia o gap ao reativar.
+      // Agora o início é o relógio real, mas depois o tempo é simulado a partir daí.
+      // Aba inativa só pausa (setInterval retorna se document.hidden), ao voltar
+      // retoma do mesmo tick, sem recalcular, sem pular velas. Igual ao MT.
+      // verificarExecucaoNaVela continua usada pelo Manual e pelo backfill removido.
 
       // ===== V18 - MANUAL: 1 clique = 1 candle completo =====
       function completarVelaAtualParcial() {
@@ -522,19 +682,20 @@
         velaAtualCompleta = true;
         candleSeries.update(velaAtual);
         verificarExecucaoNaVela(velaAtual);
+        atualizarTradeUI();
       }
       function avancarUmCandleManual() {
         if (modo !== 'manual') return;
         const exib = getExibicao();
         if (!velaAtualCompleta) {
-          // Caso M5: vela viva chapada em 9:00 / 19:00, ou Auto parcial no meio da vela
+          // Caso M5: vela viva chapada em 9:00 (RTH) / 0:00 (ETH), ou Auto parcial no meio da vela
           completarVelaAtualParcial();
           aplicarJanela();
           repositionAll();
           return;
         }
         // Vela atual já completa: cria a próxima completa de uma vez (30 ticks)
-        // M5 pula o gap: depois de 17:55 vem 09:00 (RTH) ou 19:00 (ETH), não 18:00.
+        // M5 RTH pula o gap: depois de 17:55 vem 09:00 do dia seguinte, não 18:00. ETH é 24h, sem gap.
         const nextTime = (timeframe === 'M5') ? proximoTempoSessao(velaAtual.time) : velaAtual.time + exib;
         const nova = simularVelaCompleta(nextTime, velaAtual.close);
         velaAtual = nova;
@@ -544,6 +705,7 @@
         totalBarras++;
         candleSeries.update(nova);
         verificarExecucaoNaVela(nova);
+        atualizarTradeUI();
         aplicarJanela();
         repositionAll();
       }
@@ -555,29 +717,34 @@
         for (const o of [...orders]) removeOrder(o.id);
         for (const m of executedMarkers) m.el.remove();
         executedMarkers = [];
+        if (posLine) { posLine.el.remove(); posLine = null; }
         hidePreview();
       }
       function reconstruirHistorico() {
         limparOrdensEMarcadores();
+        resetTrade(); // V26: troca de timeframe/sessão zera posição e Closed, preço recomeça em 1000.
         const novosDados = [];
         let novoUltimo = 1000.0;
         if (timeframe === '30s') {
+          // V25: início = relógio real, depois tempo simulado. 99 completas + viva chapada.
           const agoraAlinhado = Math.floor(Date.now() / 1000 / INTERVALO_VELA) * INTERVALO_VELA;
           let t = agoraAlinhado - INTERVALO_VELA * 99;
-          for (let i = 0; i < 100; i++) {
+          for (let i = 0; i < 99; i++) {
             const vv = simularVelaCompleta(t, novoUltimo);
             novosDados.push(vv);
             novoUltimo = vv.close;
             t += INTERVALO_VELA;
           }
-          velaAtual = novosDados[novosDados.length - 1];
+          const velaViva30 = { time: agoraAlinhado, open: novoUltimo, high: novoUltimo, low: novoUltimo, close: novoUltimo };
+          novosDados.push(velaViva30);
+          velaAtual = velaViva30;
           ultimoPreco = velaAtual.close;
           ticksNaVelaAtual = 0;
-          velaAtualCompleta = true;
+          velaAtualCompleta = false;
         } else {
-          // M5: 100 candles de histórico ANTES do início, pulando o gap.
+          // M5: 100 candles de histórico ANTES do início, pulando o gap (só RTH tem gap).
           // RTH: antes de 09:00 vem 17:55 do dia anterior, depois 17:50, 17:45... 09:00 dia anterior, 17:55...
-          // ETH: antes de 19:00 vem 17:55 do mesmo dia, depois 17:50... 00:00, 23:55 dia anterior, 19:00...
+          // ETH V25: 0:00-23:59 24h, sem gap. Antes de 0:00 vem 23:55 do dia anterior, contínuo.
           const inicio = getSessionStart();
           const temposHist = [];
           let tHist = inicio;
@@ -639,6 +806,20 @@
       document.querySelectorAll('[data-action]').forEach(btn => {
         btn.addEventListener('click', (e) => { e.stopPropagation(); onAcaoControle(btn.dataset.action); });
       });
+      // V26 - Botões de trade (duplicados: painel lateral horizontal + barra inferior vertical)
+      document.querySelectorAll('[data-trade]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const a = btn.dataset.trade;
+          // V27: Buy/Sell Mkt também deixam triângulo(s) no preço executado, 1 por contrato.
+          if (a === 'buy') { addExecutedMarker('buy', ultimoPreco, velaAtual.time, quantidade); aplicarTrade('buy', ultimoPreco, quantidade); }
+          else if (a === 'sell') { addExecutedMarker('sell', ultimoPreco, velaAtual.time, quantidade); aplicarTrade('sell', ultimoPreco, quantidade); }
+          else if (a === 'close') fecharTudo();
+          else if (a === 'qty-minus') { if (quantidade > 1) quantidade--; atualizarTradeUI(); }
+          else if (a === 'qty-plus') { quantidade++; atualizarTradeUI(); }
+        });
+      });
+      atualizarTradeUI();
       const menuBtn = document.getElementById('menu-btn');
       const floatingMenu = document.getElementById('floating-menu');
       if (menuBtn && floatingMenu) {
@@ -647,55 +828,31 @@
       }
       atualizarBotoes();
 
-      // ===== Simulação em tempo real =====
+      // ===== Simulação em tempo real - V25: tempo simulado em 30s e M5 =====
+      // Início = relógio real (30s) ou início da sessão (M5). Depois disso o tempo
+      // avança só por contagem de ticks: 30 ticks = 1 candle. Aba inativa pausa
+      // (document.hidden), ao voltar retoma do mesmo tick. Sem backfill.
       setInterval(() => {
         if (modo === 'manual') return; // Manual: parado, só avança no clique
-        if (timeframe === 'M5') {
-          // M5 Auto: relógio simulado por contagem de ticks, não por relógio real.
-          // Cada candle leva 30 ticks = 30s reais, mas no eixo X pula 5 min.
-          if (document.hidden) return;
-          if (ticksNaVelaAtual >= 30) {
-            const nextTime = proximoTempoSessao(velaAtual.time);
-            const closeAnt = velaAtual.close;
-            velaAtual = { time: nextTime, open: closeAnt, high: closeAnt, low: closeAnt, close: closeAnt };
-            ultimoPreco = closeAnt;
-            ticksNaVelaAtual = 0;
-            velaAtualCompleta = false;
-            totalBarras++;
-            candleSeries.update(velaAtual);
-            aplicarJanela();
-          }
-          const precoAntesVariacao = ultimoPreco;
-          const variacao = (Math.random() - 0.5) * 0.6;
-          ultimoPreco = Number((ultimoPreco + variacao).toFixed(2));
-          velaAtual = { time: velaAtual.time, open: velaAtual.open, high: Math.max(velaAtual.high, ultimoPreco), low: Math.min(velaAtual.low, ultimoPreco), close: ultimoPreco };
-          ticksNaVelaAtual++;
-          if (ticksNaVelaAtual >= 30) velaAtualCompleta = true;
+        if (document.hidden) return; // Pausa, retoma depois - igual ao MT
+        const exib = getExibicao(); // 30s = 30, M5 = 300
+        if (ticksNaVelaAtual >= 30) {
+          const nextTime = (timeframe === 'M5') ? proximoTempoSessao(velaAtual.time) : velaAtual.time + 30;
+          const closeAnt = velaAtual.close;
+          velaAtual = { time: nextTime, open: closeAnt, high: closeAnt, low: closeAnt, close: closeAnt };
+          ultimoPreco = closeAnt;
+          ticksNaVelaAtual = 0;
+          velaAtualCompleta = false;
+          totalBarras++;
           candleSeries.update(velaAtual);
-          if (orders.length) {
-            const executadas = [];
-            for (const o of orders) {
-              const cruzou = (precoAntesVariacao < o.price && ultimoPreco >= o.price) || (precoAntesVariacao > o.price && ultimoPreco <= o.price);
-              if (cruzou) executadas.push(o);
-            }
-            for (const o of executadas) {
-              addExecutedMarker(o.type, o.price, velaAtual.time);
-              removeOrder(o.id);
-            }
-          }
-          repositionAll();
-          return;
+          aplicarJanela();
         }
-        // 30s Auto: igual à v17, relógio real + backfill
-        const agora = Math.floor(Date.now() / 1000);
-        const criouNovaVela = preencherGap(agora);
-        if (criouNovaVela) aplicarJanela();
-        if (document.hidden) return;
         const precoAntesVariacao = ultimoPreco;
         const variacao = (Math.random() - 0.5) * 0.6;
         ultimoPreco = Number((ultimoPreco + variacao).toFixed(2));
         velaAtual = { time: velaAtual.time, open: velaAtual.open, high: Math.max(velaAtual.high, ultimoPreco), low: Math.min(velaAtual.low, ultimoPreco), close: ultimoPreco };
         ticksNaVelaAtual++;
+        if (ticksNaVelaAtual >= 30) velaAtualCompleta = true;
         candleSeries.update(velaAtual);
         if (orders.length) {
           const executadas = [];
@@ -704,10 +861,12 @@
             if (cruzou) executadas.push(o);
           }
           for (const o of executadas) {
-            addExecutedMarker(o.type, o.price, velaAtual.time);
+            addExecutedMarker(o.type, o.price, velaAtual.time, o.volume);
+            aplicarTrade(o.type, o.price, o.volume);
             removeOrder(o.id);
           }
         }
+        atualizarTradeUI(); // Open muda a cada tick com o último preço
         repositionAll();
       }, 1000);
     });
