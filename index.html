@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>SimTrading v23</title>
+  <title>SimTrading v0.24</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -80,7 +80,7 @@
        inteiro no Lightweight Charts. Por isso o gráfico sumia: sem candles, sem eixos, nada.
        Agora esconde SÓ o link de atribuição, nunca a raiz. */
     #chart-container a[href*="tradingview"] { display: none !important; }
-    #brand-sergio { position: absolute; left: 10px; bottom: 28px; z-index: 40; pointer-events: none; font-size: 11px; letter-spacing: .04em; color: #64748b; background: rgba(15,23,42,.65); padding: 3px 7px; border-radius: 6px; }
+    #brand-sergio { position: absolute; left: 10px; bottom: 34px; z-index: 40; pointer-events: none; font-size: 11px; letter-spacing: .04em; color: #64748b; background: rgba(15,23,42,.65); padding: 3px 7px; border-radius: 6px; }
     .exec-marker { position: absolute; width: 0; height: 0; pointer-events: none; }
     .exec-marker.buy { border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
     .exec-marker.sell { border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
@@ -173,7 +173,7 @@
       }
       const agoraAlinhado = Math.floor(Date.now() / 1000 / INTERVALO_VELA) * INTERVALO_VELA;
       let tempoVela = agoraAlinhado - (INTERVALO_VELA * 99);
-      let ultimoPreco = 1000.0;
+      let ultimoPreco = 500.0;
       const dadosIniciais = [];
       for (let i = 0; i < 100; i++) {
         const vela = simularVelaCompleta(tempoVela, ultimoPreco);
