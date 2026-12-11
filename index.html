@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>SimTrading v27</title>
+  <title>SimTrading v29</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -14,7 +14,7 @@
     #chart-container { width: 100%; height: 100%; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: #0f172a; position: relative; touch-action: none; }
     .faixa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; text-align: center; background: #16213a; color: #94a3b8; font-size: 12px; line-height: 1.4; }
     .faixa strong { color: #e2e8f0; font-size: 13px; font-weight: 600; }
-    .faixa span { border: 1px dashed #334155; border-radius: 8px; padding: 6px 10px; }
+    /* V28: sem borda pontilhada ao redor de SimTrading / Open / Closed no vertical */
     #side-panel { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px; background: #16213a; color: #94a3b8; border-left: 1px solid #1e293b; overflow-y: auto; }
     #top-bar { border-bottom: 1px solid #1e293b; flex-direction: row; justify-content: space-between; align-items: center; padding: 0 12px; }
     #bottom-bar { border-top: 1px solid #1e293b; }
@@ -85,7 +85,8 @@
     .order-handle { position: absolute; left: 50%; top: -7px; width: 14px; height: 14px; margin-left: -7px; background: #2563eb; border: 2px solid #fff; border-radius: 50%; cursor: grab; pointer-events: auto; box-shadow: 0 1px 4px rgba(0,0,0,.55); touch-action: none; }
     .order-handle:active { cursor: grabbing; }
 
-    .preview-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed #94a3b8; pointer-events: none; }
+    /* V29: prévia sólida, mesma espessura das linhas de compra/venda (2px), cinza */
+    .preview-line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid #94a3b8; pointer-events: none; }
     .preview-price { position: absolute; right: 0; top: -13px; background: #64748b; color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px 4px 14px; white-space: nowrap; clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); }
     /* V21 - Botões Buy/Sell: antes lado a lado acima da linha, Buy à esquerda e Sell à direita.
        Agora empilhados na vertical, Buy acima da linha, Sell abaixo da linha,
@@ -119,7 +120,7 @@
 </head>
 <body>
   <div id="layout">
-    <div id="top-bar" class="faixa"><span class="top-title">SimTrading v27</span><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
+    <div id="top-bar" class="faixa"><span class="top-title">SimTrading v29</span><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
     <main id="chart-area"><div id="chart-container"></div><div id="brand-sergio">www.SergioRitter.com</div>
       <div id="floating-menu" class="hidden">
         <div class="menu-title">Controles</div>
@@ -361,8 +362,13 @@
         atualizarTradeUI();
       }
       function fecharTudo() {
-        // Close: fecha posição aberta se tiver (Open -> Closed) e cancela todas as ordens pendentes.
+        // V28/V29: Close / X é uma operação contrária: comprado => venda, vendido => compra.
+        // Por isso gera 1 triângulo no preço de fechamento, igual a Buy/Sell Mkt.
+        // Se não tem posição, só cancela as ordens pendentes, sem triângulo.
         if (posQty !== 0) {
+          const qtyFech = Math.abs(posQty);
+          const tipoFech = posQty > 0 ? 'sell' : 'buy';
+          addExecutedMarker(tipoFech, ultimoPreco, velaAtual.time, qtyFech);
           closedPnL += calcOpenPnL();
           posQty = 0;
           posAvg = 0;
@@ -484,22 +490,17 @@
         if (idx >= 0) { orders[idx].el.remove(); orders.splice(idx, 1); }
       }
 
-      // V27: 1 triângulo por contrato. Ex: venda 2 => 2 triângulos para baixo, lado a lado centrados no candle.
+      // V29: 1 triângulo por ordem/execução, independente da quantidade.
+      // Ex: venda 4 no mesmo preço => 1 triângulo amarelo, não 4 lado a lado.
       // Compra = branco para cima, venda = amarelo para baixo, ponta exatamente no preço executado.
       function addExecutedMarker(type, price, time, qty) {
-        const q = Math.max(1, Math.floor(Number(qty) || 1));
-        const criados = [];
-        for (let i = 0; i < q; i++) {
-          const el = document.createElement('div');
-          el.className = 'exec-marker ' + type;
-          ordersLayer.appendChild(el);
-          const offsetX = (i - (q - 1) / 2) * 18;
-          const m = { type, price, time, el, offsetX };
-          executedMarkers.push(m);
-          criados.push(m);
-        }
+        const el = document.createElement('div');
+        el.className = 'exec-marker ' + type;
+        ordersLayer.appendChild(el);
+        const m = { type, price, time, el, offsetX: 0 };
+        executedMarkers.push(m);
         repositionAll();
-        return criados;
+        return [m];
       }
 
       function repositionAll() {
@@ -655,7 +656,7 @@
         }
         for (const o of executadas) {
           // V26: ordem pendente executada vira posição, não é só visual.
-          // V27: 1 triângulo por contrato do volume da ordem.
+          // V29: 1 triângulo por ordem, mesmo que o volume seja > 1.
           addExecutedMarker(o.type, o.price, v.time, o.volume);
           aplicarTrade(o.type, o.price, o.volume);
           removeOrder(o.id);
@@ -811,7 +812,7 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const a = btn.dataset.trade;
-          // V27: Buy/Sell Mkt também deixam triângulo(s) no preço executado, 1 por contrato.
+          // V27/V29: Buy/Sell Mkt também deixam 1 triângulo no preço executado, independente da quantidade.
           if (a === 'buy') { addExecutedMarker('buy', ultimoPreco, velaAtual.time, quantidade); aplicarTrade('buy', ultimoPreco, quantidade); }
           else if (a === 'sell') { addExecutedMarker('sell', ultimoPreco, velaAtual.time, quantidade); aplicarTrade('sell', ultimoPreco, quantidade); }
           else if (a === 'close') fecharTudo();
