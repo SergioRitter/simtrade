@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>SimTrading v29</title>
+  <title>WebSimTrader v29</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -120,7 +120,7 @@
 </head>
 <body>
   <div id="layout">
-    <div id="top-bar" class="faixa"><span class="top-title">SimTrading v29</span><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
+    <div id="top-bar" class="faixa"><span class="top-title">WebSimTrade v29</span><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
     <main id="chart-area"><div id="chart-container"></div><div id="brand-sergio">www.SergioRitter.com</div>
       <div id="floating-menu" class="hidden">
         <div class="menu-title">Controles</div>
@@ -163,10 +163,7 @@
         layout: { background: { color: 'rgb(15, 23, 42)' }, textColor: 'rgb(203, 213, 225)' },
         grid: { vertLines: { visible: false }, horzLines: { visible: false } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Hidden },
-        // V24 - Margens simétricas: padrão do Lightweight é top 0.2 / bottom 0.1, por isso
-        // o espaço acima do candle mais alto parecia maior que abaixo do mais baixo.
-        // Agora top 0.1 / bottom 0.1, igual dos dois lados.
-        rightPriceScale: { visible: true, scaleMargins: { top: 0.1, bottom: 0.1 } },
+        rightPriceScale: { visible: true, scaleMargins: { top: 0.05, bottom: 0.05 } },
         leftPriceScale: { visible: false },
         timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 2 },
       });
