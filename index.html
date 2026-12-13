@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Randu - O price action aleatório v30</title>
+  <title>Randu - Price-Action Aleatório v31</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -16,9 +16,14 @@
     .faixa strong { color: #e2e8f0; font-size: 13px; font-weight: 600; }
     /* V28: sem borda pontilhada ao redor de SimTrading / Open / Closed no vertical */
     #side-panel { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px; background: #16213a; color: #94a3b8; border-left: 1px solid #1e293b; overflow-y: auto; }
-    #top-bar { border-bottom: 1px solid #1e293b; flex-direction: row; justify-content: space-between; align-items: center; padding: 0 12px; }
+    /* V31: topo em 2 fileiras - fileira 1: título + menu, fileira 2: Open/Closed encostado no gráfico */
+    #top-bar { border-bottom: 1px solid #1e293b; flex-direction: column; justify-content: space-between; align-items: stretch; padding: 6px 12px 4px; gap: 2px; }
     #bottom-bar { border-top: 1px solid #1e293b; }
-    .top-title { color: #e2e8f0; font-size: 14px; font-weight: 700; }
+    .top-row { display: flex; flex-direction: row; justify-content: space-between; align-items: center; width: 100%; }
+    /* V31: Randu em destaque + subtítulo menor */
+    .top-title { display: flex; flex-direction: column; gap: 0; line-height: 1.1; text-align: left; }
+    .top-title-main { color: #e2e8f0; font-size: 28px; font-weight: 800; line-height: 1.1; }
+    .top-title-sub { color: #94a3b8; font-size: 11px; font-weight: 600; letter-spacing: .02em; line-height: 1.2; }
     #menu-btn { width: 44px; height: 44px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; font-size: 22px; line-height: 1; cursor: pointer; }
     #menu-btn:active { background: #334155; }
     /* Botões de controle - mesmo conjunto no painel lateral e no menu flutuante */
@@ -52,7 +57,8 @@
     .trade-qty .qty-value { min-width: 24px; text-align: center; font-weight: 800; font-size: 15px; color: #0f172a; }
     .trade-btn-close { width: 100%; padding: 10px; background: #e2e8f0; color: #0f172a; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; }
     .trade-btn-close:active { filter: brightness(0.95); }
-    #bottom-bar.trade-bar { flex-direction: column; justify-content: center; gap: 4px; padding: 4px 8px; background: #16213a; }
+    /* V31: inferior colado no topo com 2px, só trade-row */
+    #bottom-bar.trade-bar { flex-direction: column; justify-content: flex-start; gap: 0; padding: 2px 8px 4px; background: #16213a; }
 
     /* Menu flutuante vertical */
     #floating-menu { position: absolute; top: 0; right: 0; height: 100%; width: min(68%, 280px); background: #16213a; border-left: 1px solid #334155; box-shadow: -8px 0 24px rgba(0,0,0,.45); z-index: 50; display: flex; flex-direction: column; gap: 10px; padding: 12px; transition: transform .18s ease; }
@@ -67,18 +73,20 @@
     }
     @media (orientation: portrait) {
       #layout { flex-direction: column; }
-      /* V30: topo 5%, inferior 10%, gráfico 85% */
-      #top-bar { flex: 0 0 5%; height: 5%; width: 100%; display: flex; padding: 0 8px; }
+      /* V31: topo 10%, inferior 10%, gráfico 80% */
+      #top-bar { flex: 0 0 10%; height: 10%; width: 100%; display: flex; padding: 6px 12px 4px; }
       #bottom-bar { flex: 0 0 10%; height: 10%; width: 100%; display: flex; }
-      #chart-area { flex: 0 0 85%; height: 85%; width: 100%; }
+      #chart-area { flex: 0 0 80%; height: 80%; width: 100%; }
       #side-panel { display: none; }
-      /* V30: compactação para caber em 5% / 10% */
-      .top-title { font-size: 12px; }
-      #menu-btn { width: 32px; height: 32px; font-size: 18px; }
-      #bottom-bar.trade-bar { gap: 4px; padding: 4px 8px; }
-      #bottom-bar .trade-btn-buy, #bottom-bar .trade-btn-sell { padding: 6px 4px; font-size: 12px; }
-      #bottom-bar .trade-qty button { width: 26px; height: 28px; font-size: 16px; }
-      #bottom-bar .trade-qty .qty-value { font-size: 14px; }
+      /* V31: menu de volta para 44x44, alinhado com a fileira do título */
+      #menu-btn { width: 44px; height: 44px; font-size: 22px; flex: 0 0 44px; }
+      /* V31: inferior colado no topo com 2px, fileira inteira com 40px */
+      #bottom-bar.trade-bar { gap: 0; padding: 2px 8px 4px; justify-content: flex-start; }
+      #bottom-bar .trade-row { height: 40px; }
+      #bottom-bar .trade-btn-buy, #bottom-bar .trade-btn-sell { height: 40px; padding: 0 4px; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+      #bottom-bar .trade-qty { height: 40px; padding: 2px; }
+      #bottom-bar .trade-qty button { width: 28px; height: 36px; font-size: 18px; }
+      #bottom-bar .trade-qty .qty-value { font-size: 15px; }
       /* V30: Close só no horizontal. No vertical, fechar é pelo X da linha dourada */
       #bottom-bar .trade-btn-close { display: none; }
     }
@@ -135,7 +143,7 @@
 </head>
 <body>
   <div id="layout">
-    <div id="top-bar" class="faixa"><span class="top-title">RANDU - O Price Action Aleatório v30</span><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
+    <div id="top-bar" class="faixa"><div class="top-row"><div class="top-title"><span class="top-title-main">Randu</span><span class="top-title-sub">Price-action Aleatório v31</span></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div></div>
     <main id="chart-area"><div id="chart-container"></div><div id="brand-sergio">www.SergioRitter.com</div>
       <div id="floating-menu" class="hidden">
         <div class="menu-title">Controles</div>
@@ -167,8 +175,6 @@
         <div class="trade-qty"><button data-trade="qty-minus">-</button><span class="qty-value">1</span><button data-trade="qty-plus">+</button></div>
         <button class="trade-btn-sell" data-trade="sell">Sell Mkt</button>
       </div>
-      <!-- V30: Open/Closed no lugar do Close no vertical, Open à esquerda, Closed à direita -->
-      <div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div>
       <button class="trade-btn-close" data-trade="close">Close</button>
     </div>
   </div>
