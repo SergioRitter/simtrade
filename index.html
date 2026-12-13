@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>WebSimTrader v29</title>
+  <title>Randu - O price action aleatório v30</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -36,21 +36,23 @@
     .trade-info { display: flex; flex-direction: column; gap: 2px; text-align: center; }
     .trade-info .trade-line { font-size: 13px; font-weight: 700; color: #e2e8f0; }
     .trade-info .trade-line span { font-weight: 800; }
-    .trade-info-top { display: flex; flex-direction: column; gap: 1px; text-align: center; line-height: 1.25; }
-    .trade-info-top .trade-line { font-size: 11px; font-weight: 700; color: #e2e8f0; white-space: nowrap; }
+    /* V30: trade-info-top foi para o painel inferior no vertical, no lugar do Close: Open à esquerda, Closed à direita */
+    .trade-info-top { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; line-height: 1.25; }
+    .trade-info-top .trade-line { font-size: 12px; font-weight: 700; color: #e2e8f0; white-space: nowrap; }
+    .trade-info-top .trade-line:last-child { text-align: right; }
     .trade-spacer { flex: 1; }
     .trade-section { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #334155; padding-top: 10px; }
     .trade-row { display: flex; gap: 6px; align-items: stretch; }
-    .trade-btn-buy, .trade-btn-sell { flex: 1; padding: 10px 4px; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; color: #0f172a; }
-    .trade-btn-buy { background: #7dd3fc; }
-    .trade-btn-sell { background: #fda4af; }
+    .trade-btn-buy, .trade-btn-sell { flex: 1; padding: 10px 4px; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; }
+    .trade-btn-buy { background: RGB(0,191,255); color: RGB(15,23,42); }
+    .trade-btn-sell { background: RGB(255,0,0);color: RGB(255,255,255);  }
     .trade-btn-buy:active, .trade-btn-sell:active { filter: brightness(1.1); }
     .trade-qty { display: flex; align-items: center; gap: 2px; background: #e2e8f0; border-radius: 8px; padding: 2px; }
     .trade-qty button { width: 28px; height: 32px; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 18px; font-weight: 800; cursor: pointer; color: #0f172a; line-height: 1; }
     .trade-qty .qty-value { min-width: 24px; text-align: center; font-weight: 800; font-size: 15px; color: #0f172a; }
     .trade-btn-close { width: 100%; padding: 10px; background: #e2e8f0; color: #0f172a; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; }
     .trade-btn-close:active { filter: brightness(0.95); }
-    #bottom-bar.trade-bar { flex-direction: column; justify-content: center; gap: 6px; padding: 8px 12px; background: #16213a; }
+    #bottom-bar.trade-bar { flex-direction: column; justify-content: center; gap: 4px; padding: 4px 8px; background: #16213a; }
 
     /* Menu flutuante vertical */
     #floating-menu { position: absolute; top: 0; right: 0; height: 100%; width: min(68%, 280px); background: #16213a; border-left: 1px solid #334155; box-shadow: -8px 0 24px rgba(0,0,0,.45); z-index: 50; display: flex; flex-direction: column; gap: 10px; padding: 12px; transition: transform .18s ease; }
@@ -65,10 +67,20 @@
     }
     @media (orientation: portrait) {
       #layout { flex-direction: column; }
-      #top-bar { flex: 0 0 10%; height: 10%; width: 100%; display: flex; }
-      #bottom-bar { flex: 0 0 15%; height: 15%; width: 100%; display: flex; }
-      #chart-area { flex: 0 0 75%; height: 75%; width: 100%; }
+      /* V30: topo 5%, inferior 10%, gráfico 85% */
+      #top-bar { flex: 0 0 5%; height: 5%; width: 100%; display: flex; padding: 0 8px; }
+      #bottom-bar { flex: 0 0 10%; height: 10%; width: 100%; display: flex; }
+      #chart-area { flex: 0 0 85%; height: 85%; width: 100%; }
       #side-panel { display: none; }
+      /* V30: compactação para caber em 5% / 10% */
+      .top-title { font-size: 12px; }
+      #menu-btn { width: 32px; height: 32px; font-size: 18px; }
+      #bottom-bar.trade-bar { gap: 4px; padding: 4px 8px; }
+      #bottom-bar .trade-btn-buy, #bottom-bar .trade-btn-sell { padding: 6px 4px; font-size: 12px; }
+      #bottom-bar .trade-qty button { width: 26px; height: 28px; font-size: 16px; }
+      #bottom-bar .trade-qty .qty-value { font-size: 14px; }
+      /* V30: Close só no horizontal. No vertical, fechar é pelo X da linha dourada */
+      #bottom-bar .trade-btn-close { display: none; }
     }
 
     /* ===== ORDENS / PRÉVIA ===== */
@@ -78,7 +90,8 @@
     .order-line { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; }
     .order-line-bar { position: absolute; left: 0; right: 0; top: -1px; height: 2px; }
     .order-left { position: absolute; left: 10px; top: -13px; display: flex; align-items: center; gap: 6px; pointer-events: auto; }
-    .order-badge { color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+    /* V30: fonte 11px e padding menor para caber "Buy 1" / "Sell 1" sem estourar */
+    .order-badge { color: #fff; font-size: 11px; font-weight: 700; padding: 4px 6px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
     .order-close { width: 24px; height: 24px; background: #b91c1c; color: #fff; border: 1px solid #fecaca; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 800; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0; }
     .order-close:active { background: #7f1d1d; }
     .order-price-label { position: absolute; right: 0; top: -13px; color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px 4px 14px; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 4px rgba(0,0,0,.35); clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); }
@@ -92,7 +105,8 @@
        Agora empilhados na vertical, Buy acima da linha, Sell abaixo da linha,
        ambos à esquerda do ponto clicado. Container centralizado na linha (translate -50% vertical),
        deslocado 110% para a esquerda, então a borda direita fica colada à esquerda do ponto. */
-    .preview-actions { position: absolute; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; transform: translate(-110%, -50%); }
+    /* V30: gap de 3 candles calculado no JS, por isso translate -100% (borda direita = anchorX) */
+    .preview-actions { position: absolute; display: flex; flex-direction: column; gap: 6px; pointer-events: auto; transform: translate(-100%, -50%); }
     .preview-btn { padding: 9px 16px; border: none; border-radius: 6px; font-weight: 800; font-size: 13px; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
     .preview-btn.buy { background: #16a34a; }
     .preview-btn.sell { background: #dc2626; }
@@ -102,7 +116,7 @@
        inteiro no Lightweight Charts. Por isso o gráfico sumia: sem candles, sem eixos, nada.
        Agora esconde SÓ o link de atribuição, nunca a raiz. */
     #chart-container a[href*="tradingview"] { display: none !important; }
-    #brand-sergio { position: absolute; left: 10px; bottom: 34px; z-index: 40; pointer-events: none; font-size: 11px; letter-spacing: .04em; color: #64748b; background: rgba(15,23,42,.65); padding: 3px 7px; border-radius: 6px; }
+    #brand-sergio { position: absolute; left: 5px; bottom: 34px; z-index: 40; pointer-events: none; font-size: 11px; letter-spacing: .04em; color: #64748b; background: rgba(15,23,42,.65); padding: 3px 7px; border-radius: 6px; }
     .exec-marker { position: absolute; width: 0; height: 0; pointer-events: none; }
     /* V27: compra = branco para cima, venda = amarelo para baixo */
     .exec-marker.buy { border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
@@ -111,7 +125,8 @@
     .pos-line { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; }
     .pos-line-bar { position: absolute; left: 0; right: 0; top: -1px; height: 2px; background: #eab308; }
     .pos-left { position: absolute; left: 10px; top: -13px; display: flex; align-items: center; gap: 6px; pointer-events: auto; }
-    .pos-badge-main { background: #eab308; color: #0f172a; font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+    /* V30: fonte 11px e padding menor para caber "Long 1" / "Short 1" sem estourar */
+    .pos-badge-main { background: #eab308; color: #0f172a; font-size: 11px; font-weight: 800; padding: 4px 6px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
     .pos-badge-pnl { color: #fff; font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.45); }
     .pos-close { width: 24px; height: 24px; background: #b91c1c; color: #fff; border: 1px solid #fecaca; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 800; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0; }
     .pos-close:active { background: #7f1d1d; }
@@ -120,7 +135,7 @@
 </head>
 <body>
   <div id="layout">
-    <div id="top-bar" class="faixa"><span class="top-title">WebSimTrade v29</span><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
+    <div id="top-bar" class="faixa"><span class="top-title">RANDU - O Price Action Aleatório v30</span><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
     <main id="chart-area"><div id="chart-container"></div><div id="brand-sergio">www.SergioRitter.com</div>
       <div id="floating-menu" class="hidden">
         <div class="menu-title">Controles</div>
@@ -152,6 +167,8 @@
         <div class="trade-qty"><button data-trade="qty-minus">-</button><span class="qty-value">1</span><button data-trade="qty-plus">+</button></div>
         <button class="trade-btn-sell" data-trade="sell">Sell Mkt</button>
       </div>
+      <!-- V30: Open/Closed no lugar do Close no vertical, Open à esquerda, Closed à direita -->
+      <div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div>
       <button class="trade-btn-close" data-trade="close">Close</button>
     </div>
   </div>
@@ -163,6 +180,9 @@
         layout: { background: { color: 'rgb(15, 23, 42)' }, textColor: 'rgb(203, 213, 225)' },
         grid: { vertLines: { visible: false }, horzLines: { visible: false } },
         crosshair: { mode: LightweightCharts.CrosshairMode.Hidden },
+        // V24 - Margens simétricas: padrão do Lightweight é top 0.2 / bottom 0.1, por isso
+        // o espaço acima do candle mais alto parecia maior que abaixo do mais baixo.
+        // Agora top 0.1 / bottom 0.1, igual dos dois lados.
         rightPriceScale: { visible: true, scaleMargins: { top: 0.05, bottom: 0.05 } },
         leftPriceScale: { visible: false },
         timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 2 },
@@ -417,7 +437,8 @@
         }
         const pl = ensurePosLine();
         const openPnL = calcOpenPnL();
-        pl.badgeMain.textContent = (posQty > 0 ? 'B ' : 'S ') + Math.abs(posQty);
+        // V30: Long / Short
+        pl.badgeMain.textContent = (posQty > 0 ? 'Long ' : 'Short ') + Math.abs(posQty);
         pl.badgePnl.textContent = fmtMoney(openPnL);
         pl.badgePnl.style.background = openPnL > 0 ? '#16a34a' : openPnL < 0 ? '#dc2626' : '#64748b';
         pl.priceEl.textContent = fmt(posAvg);
@@ -451,8 +472,8 @@
         const badge = document.createElement('span');
         badge.className = 'order-badge';
         badge.style.background = COR[type];
-        // Rótulo: B 2 = compra 2, S 1 = venda 1. Volume = seletor - 1 + no momento da criação.
-        badge.textContent = (type === 'buy' ? 'B ' : 'S ') + order.volume;
+        // V30: Rótulo: Buy 2 / Sell 1. Volume = seletor - 1 + no momento da criação.
+        badge.textContent = (type === 'buy' ? 'Buy ' : 'Sell ') + order.volume;
         const btnX = document.createElement('button');
         btnX.className = 'order-close';
         btnX.textContent = 'X';
@@ -531,6 +552,12 @@
             preview.lineEl.style.top = y + 'px';
             preview.actionsEl.style.top = y + 'px';
           }
+          // V30: recalcula o gap de 3 candles / trava do meio no resize/zoom
+          const rectP = container.getBoundingClientRect();
+          const gapP = 3 * (rectP.width / qtdVisivel());
+          let anchorP = (preview.clickX !== undefined ? preview.clickX : preview.x) - gapP;
+          if (isVertical()) { anchorP = Math.min(anchorP, rectP.width / 2); }
+          preview.actionsEl.style.left = Math.max(90, Math.min(anchorP, rectP.width - 10)) + 'px';
         }
       }
 
@@ -547,9 +574,14 @@
       function showPreview(x, y, price) {
         hidePreview();
         const rect = container.getBoundingClientRect();
-        // V21: botões à esquerda do ponto, então precisa de ~90px livres à esquerda. Se o clique for
-        // muito perto da borda esquerda, prende em 90 para não sair da tela.
-        const clampedX = Math.max(90, Math.min(x, rect.width - 10));
+        // V30: gap de 3 candles à esquerda do ponto. No vertical, a borda direita dos botões trava no meio do gráfico.
+        // Se o clique for na metade esquerda, os botões continuam à esquerda do ponto. Se for na metade direita, ficam do meio para a esquerda.
+        const candleWidthPx = rect.width / qtdVisivel();
+        const gapPx = 3 * candleWidthPx;
+        let anchorX = x - gapPx;
+        if (isVertical()) { anchorX = Math.min(anchorX, rect.width / 2); }
+        // Precisa de ~90px livres à esquerda. Se o clique for muito perto da borda esquerda, prende em 90 para não sair da tela.
+        const clampedX = Math.max(90, Math.min(anchorX, rect.width - 10));
         const lineEl = document.createElement('div');
         lineEl.className = 'preview-line';
         lineEl.style.top = y + 'px';
@@ -563,17 +595,27 @@
         actionsEl.style.top = y + 'px';
         const btnBuy = document.createElement('button');
         btnBuy.className = 'preview-btn buy';
-        btnBuy.textContent = 'Buy';
+        // V30: exibe a quantidade do seletor, ex: Buy 1
+        btnBuy.textContent = 'Buy ' + quantidade;
         btnBuy.addEventListener('click', (ev) => { ev.stopPropagation(); const p = preview ? preview.price : price; hidePreview(); createOrder('buy', p); });
         const btnSell = document.createElement('button');
         btnSell.className = 'preview-btn sell';
-        btnSell.textContent = 'Sell';
+        // V30: exibe a quantidade do seletor, ex: Sell 1
+        btnSell.textContent = 'Sell ' + quantidade;
         btnSell.addEventListener('click', (ev) => { ev.stopPropagation(); const p = preview ? preview.price : price; hidePreview(); createOrder('sell', p); });
         actionsEl.appendChild(btnBuy);
         actionsEl.appendChild(btnSell);
         previewLayer.appendChild(lineEl);
         previewLayer.appendChild(actionsEl);
-        preview = { price: Number(Number(price).toFixed(2)), x: clampedX, y, lineEl, actionsEl };
+        // V30: guarda clickX original para recalcular o gap de 3 candles no repositionAll, e as refs dos botões para atualizar a quantidade
+        preview = { price: Number(Number(price).toFixed(2)), x: clampedX, clickX: x, y, lineEl, actionsEl, btnBuy, btnSell };
+      }
+
+      // V30: se mudar o seletor com a prévia aberta, os botões da prévia atualizam junto
+      function atualizarPreviewBotoes() {
+        if (!preview || !preview.btnBuy || !preview.btnSell) return;
+        preview.btnBuy.textContent = 'Buy ' + quantidade;
+        preview.btnSell.textContent = 'Sell ' + quantidade;
       }
 
       // ----- Long-press 500ms, sem mover > 8px -----
@@ -645,6 +687,22 @@
       chart.timeScale().subscribeVisibleLogicalRangeChange(() => repositionAll());
       window.addEventListener('resize', () => repositionAll());
 
+      // V30: execução tick a tick no Manual, igual ao Auto. Checa cruzamento entre o preço antes e depois de cada tick.
+      function verificarExecucaoPorTick(precoAntes, precoDepois, tempoVela) {
+        if (!orders.length) return;
+        const executadas = [];
+        for (const o of orders) {
+          const cruzou = (precoAntes < o.price && precoDepois >= o.price) || (precoAntes > o.price && precoDepois <= o.price);
+          if (cruzou) executadas.push(o);
+        }
+        for (const o of executadas) {
+          // V30: 1 triângulo por ordem, mesmo que o volume seja > 1. Marker DOM no preço exato mantido (decisão v30).
+          addExecutedMarker(o.type, o.price, tempoVela, o.volume);
+          aplicarTrade(o.type, o.price, o.volume);
+          removeOrder(o.id);
+        }
+      }
+
       function verificarExecucaoNaVela(v) {
         if (!orders.length) return;
         const executadas = [];
@@ -665,21 +723,23 @@
       // Agora o início é o relógio real, mas depois o tempo é simulado a partir daí.
       // Aba inativa só pausa (setInterval retorna se document.hidden), ao voltar
       // retoma do mesmo tick, sem recalcular, sem pular velas. Igual ao MT.
-      // verificarExecucaoNaVela continua usada pelo Manual e pelo backfill removido.
+      // V30: verificarExecucaoNaVela mantida, mas o Manual agora usa verificarExecucaoPorTick (tick a tick).
 
       // ===== V18 - MANUAL: 1 clique = 1 candle completo =====
       function completarVelaAtualParcial() {
-        // Completa os ticks que faltam da vela viva, preservando os ticks já aplicados
+        // V30: completa tick a tick, checando ordens a cada tick, preservando os ticks já aplicados
         // (ex: Auto estava no tick 15 e trocou para Manual, o clique completa os 15 restantes)
         for (let i = ticksNaVelaAtual; i < 30; i++) {
+          const precoAntesTick = ultimoPreco;
           const variacao = (Math.random() - 0.5) * 0.6;
           ultimoPreco = Number((ultimoPreco + variacao).toFixed(2));
           velaAtual = { time: velaAtual.time, open: velaAtual.open, high: Math.max(velaAtual.high, ultimoPreco), low: Math.min(velaAtual.low, ultimoPreco), close: ultimoPreco };
+          candleSeries.update(velaAtual);
+          verificarExecucaoPorTick(precoAntesTick, ultimoPreco, velaAtual.time);
         }
         ticksNaVelaAtual = 30;
         velaAtualCompleta = true;
         candleSeries.update(velaAtual);
-        verificarExecucaoNaVela(velaAtual);
         atualizarTradeUI();
       }
       function avancarUmCandleManual() {
@@ -692,17 +752,28 @@
           repositionAll();
           return;
         }
-        // Vela atual já completa: cria a próxima completa de uma vez (30 ticks)
+        // V30: cria a próxima vela tick a tick (30 ticks), checando ordens a cada tick, na ordem dos ticks.
+        // Visual continua instantâneo, só a ordem de execução muda.
         // M5 RTH pula o gap: depois de 17:55 vem 09:00 do dia seguinte, não 18:00. ETH é 24h, sem gap.
         const nextTime = (timeframe === 'M5') ? proximoTempoSessao(velaAtual.time) : velaAtual.time + exib;
-        const nova = simularVelaCompleta(nextTime, velaAtual.close);
+        const openProx = velaAtual.close;
+        let highProx = openProx, lowProx = openProx;
+        for (let i = 0; i < 30; i++) {
+          const precoAntesTick = ultimoPreco;
+          const variacao = (Math.random() - 0.5) * 0.6;
+          ultimoPreco = Number((ultimoPreco + variacao).toFixed(2));
+          if (ultimoPreco > highProx) highProx = ultimoPreco;
+          if (ultimoPreco < lowProx) lowProx = ultimoPreco;
+          const parcial = { time: nextTime, open: openProx, high: highProx, low: lowProx, close: ultimoPreco };
+          candleSeries.update(parcial);
+          verificarExecucaoPorTick(precoAntesTick, ultimoPreco, nextTime);
+        }
+        const nova = { time: nextTime, open: openProx, high: highProx, low: lowProx, close: ultimoPreco };
         velaAtual = nova;
-        ultimoPreco = nova.close;
         ticksNaVelaAtual = 30;
         velaAtualCompleta = true;
         totalBarras++;
         candleSeries.update(nova);
-        verificarExecucaoNaVela(nova);
         atualizarTradeUI();
         aplicarJanela();
         repositionAll();
@@ -813,8 +884,8 @@
           if (a === 'buy') { addExecutedMarker('buy', ultimoPreco, velaAtual.time, quantidade); aplicarTrade('buy', ultimoPreco, quantidade); }
           else if (a === 'sell') { addExecutedMarker('sell', ultimoPreco, velaAtual.time, quantidade); aplicarTrade('sell', ultimoPreco, quantidade); }
           else if (a === 'close') fecharTudo();
-          else if (a === 'qty-minus') { if (quantidade > 1) quantidade--; atualizarTradeUI(); }
-          else if (a === 'qty-plus') { quantidade++; atualizarTradeUI(); }
+          else if (a === 'qty-minus') { if (quantidade > 1) quantidade--; atualizarTradeUI(); atualizarPreviewBotoes(); }
+          else if (a === 'qty-plus') { quantidade++; atualizarTradeUI(); atualizarPreviewBotoes(); }
         });
       });
       atualizarTradeUI();
