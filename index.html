@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Randu - Price-Action Aleatório v31</title>
+  <title>Randu - Price-Action Aleatório v32</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -16,14 +16,13 @@
     .faixa strong { color: #e2e8f0; font-size: 13px; font-weight: 600; }
     /* V28: sem borda pontilhada ao redor de SimTrading / Open / Closed no vertical */
     #side-panel { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px; background: #16213a; color: #94a3b8; border-left: 1px solid #1e293b; overflow-y: auto; }
-    /* V31: topo em 2 fileiras - fileira 1: título + menu, fileira 2: Open/Closed encostado no gráfico */
-    #top-bar { border-bottom: 1px solid #1e293b; flex-direction: column; justify-content: space-between; align-items: stretch; padding: 6px 12px 4px; gap: 2px; }
+    /* V32: topo em 3 colunas (Título | Resultado | Menu), centralizado verticalmente, fundo igual ao gráfico, mantém borda 1px */
+    #top-bar { border-bottom: 1px solid #1e293b; background: #0f172a; flex-direction: row; justify-content: space-between; align-items: center; padding: 6px 12px 4px; gap: 8px; }
     #bottom-bar { border-top: 1px solid #1e293b; }
-    .top-row { display: flex; flex-direction: row; justify-content: space-between; align-items: center; width: 100%; }
-    /* V31: Randu em destaque + subtítulo menor */
-    .top-title { display: flex; flex-direction: column; gap: 0; line-height: 1.1; text-align: left; }
-    .top-title-main { color: #e2e8f0; font-size: 28px; font-weight: 800; line-height: 1.1; }
-    .top-title-sub { color: #94a3b8; font-size: 11px; font-weight: 600; letter-spacing: .02em; line-height: 1.2; }
+    /* V32: título 50% à esquerda, Randu 44px + subtítulo 11px em 1 linha com redução dinâmica */
+    .top-title { flex: 0 0 50%; max-width: 50%; display: flex; flex-direction: column; gap: 0; line-height: 1; text-align: left; overflow: hidden; }
+    .top-title-main { color: #e2e8f0; font-size: 44px; font-weight: 800; line-height: 1; white-space: nowrap; }
+    .top-title-sub { color: #94a3b8; font-size: 11px; font-weight: 600; letter-spacing: .02em; line-height: 1.2; white-space: nowrap; overflow: hidden; }
     #menu-btn { width: 44px; height: 44px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; font-size: 22px; line-height: 1; cursor: pointer; }
     #menu-btn:active { background: #334155; }
     /* Botões de controle - mesmo conjunto no painel lateral e no menu flutuante */
@@ -41,24 +40,25 @@
     .trade-info { display: flex; flex-direction: column; gap: 2px; text-align: center; }
     .trade-info .trade-line { font-size: 13px; font-weight: 700; color: #e2e8f0; }
     .trade-info .trade-line span { font-weight: 800; }
-    /* V30: trade-info-top foi para o painel inferior no vertical, no lugar do Close: Open à esquerda, Closed à direita */
-    .trade-info-top { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; line-height: 1.25; }
+    /* V32: trade-info-top é a coluna do meio do topo: Open em cima, Closed embaixo, alinhado à esquerda, gap 1px */
+    .trade-info-top { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; flex: 1; min-width: 0; text-align: left; line-height: 1.25; }
     .trade-info-top .trade-line { font-size: 12px; font-weight: 700; color: #e2e8f0; white-space: nowrap; }
-    .trade-info-top .trade-line:last-child { text-align: right; }
+    .trade-info-top .trade-line:last-child { text-align: left; }
     .trade-spacer { flex: 1; }
     .trade-section { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #334155; padding-top: 10px; }
     .trade-row { display: flex; gap: 6px; align-items: stretch; }
     .trade-btn-buy, .trade-btn-sell { flex: 1; padding: 10px 4px; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; }
-    .trade-btn-buy { background: RGB(0,191,255); color: RGB(15,23,42); }
-    .trade-btn-sell { background: RGB(255,0,0);color: RGB(255,255,255);  }
+    /* V32: Buy Mkt = verde Buy 1 / linha de compra, Sell Mkt = vermelho Sell 1 / linha de venda, fonte branca nos dois */
+    .trade-btn-buy { background: rgb(22,163,74); color: #fff; }
+    .trade-btn-sell { background: rgb(220,38,38); color: #fff; }
     .trade-btn-buy:active, .trade-btn-sell:active { filter: brightness(1.1); }
     .trade-qty { display: flex; align-items: center; gap: 2px; background: #e2e8f0; border-radius: 8px; padding: 2px; }
     .trade-qty button { width: 28px; height: 32px; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 18px; font-weight: 800; cursor: pointer; color: #0f172a; line-height: 1; }
     .trade-qty .qty-value { min-width: 24px; text-align: center; font-weight: 800; font-size: 15px; color: #0f172a; }
     .trade-btn-close { width: 100%; padding: 10px; background: #e2e8f0; color: #0f172a; border: none; border-radius: 8px; font-weight: 800; font-size: 13px; cursor: pointer; }
     .trade-btn-close:active { filter: brightness(0.95); }
-    /* V31: inferior colado no topo com 2px, só trade-row */
-    #bottom-bar.trade-bar { flex-direction: column; justify-content: flex-start; gap: 0; padding: 2px 8px 4px; background: #16213a; }
+    /* V32: inferior com fundo igual ao gráfico, colado no topo com 2px, só trade-row */
+    #bottom-bar.trade-bar { flex-direction: column; justify-content: flex-start; gap: 0; padding: 2px 8px 4px; background: #0f172a; }
 
     /* Menu flutuante vertical */
     #floating-menu { position: absolute; top: 0; right: 0; height: 100%; width: min(68%, 280px); background: #16213a; border-left: 1px solid #334155; box-shadow: -8px 0 24px rgba(0,0,0,.45); z-index: 50; display: flex; flex-direction: column; gap: 10px; padding: 12px; transition: transform .18s ease; }
@@ -143,7 +143,7 @@
 </head>
 <body>
   <div id="layout">
-    <div id="top-bar" class="faixa"><div class="top-row"><div class="top-title"><span class="top-title-main">Randu</span><span class="top-title-sub">Price-action Aleatório v31</span></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div></div>
+    <div id="top-bar" class="faixa"><div class="top-title"><span class="top-title-main">Randu</span><span class="top-title-sub">Price-action Aleatório v32</span></div><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
     <main id="chart-area"><div id="chart-container"></div><div id="brand-sergio">www.SergioRitter.com</div>
       <div id="floating-menu" class="hidden">
         <div class="menu-title">Controles</div>
@@ -180,6 +180,22 @@
   </div>
   <script>
     window.addEventListener('DOMContentLoaded', () => {
+      /* V32: subtítulo em 1 linha - reduz a fonte dinamicamente se não couber nos 50% do título */
+      const fitTopSubtitle = () => {
+        const sub = document.querySelector('#top-bar .top-title-sub');
+        const titleCol = document.querySelector('#top-bar .top-title');
+        if (!sub || !titleCol) return;
+        let size = 11;
+        sub.style.fontSize = size + 'px';
+        // mede com o elemento sem ellipsis: se o conteúdo estourar, reduz de 0.5px até 8px
+        while (size > 8 && sub.scrollWidth > sub.clientWidth + 1) {
+          size -= 0.5;
+          sub.style.fontSize = size + 'px';
+        }
+      };
+      fitTopSubtitle();
+      window.addEventListener('resize', fitTopSubtitle);
+      window.addEventListener('orientationchange', () => setTimeout(fitTopSubtitle, 150));
       const container = document.getElementById('chart-container');
       const chart = LightweightCharts.createChart(container, {
         autoSize: true,
