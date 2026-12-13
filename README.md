@@ -1,4 +1,4 @@
-# Randu - Randon Walk Trading Simulation
+# Randu - Random Walk Trading Simulation
 
 Simulador de gráfico de candles em um único arquivo HTML.
 
