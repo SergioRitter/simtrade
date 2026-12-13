@@ -1,4 +1,4 @@
-# SimTrading RDG
+# Randu - Randon Walk Trading Simulation
 
 Simulador de gráfico de candles em um único arquivo HTML.
 
