@@ -3,28 +3,45 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Randu - Price-Action Aleatório v32d</title>
+  <title>Randu - Price-Action Aleatório v36</title>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; }
+    html, body { height: 100%; overflow-x: hidden; }
     body { background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; overflow: hidden; }
-    #layout { display: flex; width: 100%; height: 100vh; height: 100dvh; }
-    #chart-area { display: flex; min-width: 0; min-height: 0; background: #0f172a; position: relative; }
+    /* V36: trava overflow para não aparecer barra de rolagem - menu escondido com translateX estendia para fora da tela */
+    #layout { display: flex; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; }
+    #chart-area { display: flex; min-width: 0; min-height: 0; background: #0f172a; position: relative; overflow: hidden; }
     #chart-container { width: 100%; height: 100%; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: #0f172a; position: relative; touch-action: none; }
     .faixa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; text-align: center; background: #16213a; color: #94a3b8; font-size: 12px; line-height: 1.4; }
     .faixa strong { color: #e2e8f0; font-size: 13px; font-weight: 600; }
     /* V28: sem borda pontilhada ao redor de SimTrading / Open / Closed no vertical */
-    #side-panel { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px; background: #16213a; color: #94a3b8; border-left: 1px solid #1e293b; overflow-y: auto; }
+    #side-panel { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px; padding: 12px; background: #16213a; color: #94a3b8; border-left: 1px solid #1e293b; overflow-x: hidden; overflow-y: auto; position: relative; }
+    /* V33 horizontal: cabeçalho do painel = título (o que sobrar do hambúrguer) + hambúrguer */
+    .side-header { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; width: 100%; position: relative; z-index: 51; }
+    .side-header .top-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; line-height: 1; text-align: left; overflow: hidden; }
+    .side-header .top-title-main { color: #e2e8f0; font-size: 44px; font-weight: 800; line-height: 1; white-space: nowrap; }
+    .side-header .top-title-sub { color: #94a3b8; font-size: 11px; font-weight: 600; letter-spacing: .02em; line-height: 1.2; white-space: nowrap; overflow: hidden; }
+    /* V34: trade começa 15% abaixo do topo do painel - espaçador entre cabeçalho e trade */
+    .side-gap { flex: 0 0 calc(15% - 70px); min-height: 12px; }
+    /* V33: trade do horizontal - sem borda superior, fileiras empilhadas */
+    #side-panel .trade-section { display: flex; flex-direction: column; gap: 10px; border-top: none; padding-top: 0; }
+    /* V34: Buy/Sell no horizontal com o dobro da altura: 88px */
+    #side-panel .trade-btn-buy, #side-panel .trade-btn-sell { width: 100%; height: 88px; padding: 0 4px; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none; }
+    .trade-qty-row { display: flex; justify-content: center; width: 100%; }
+    /* V33: Open à esquerda, Closed à direita, mesma linha, abaixo do Sell */
+    .trade-info-row { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 8px; width: 100%; line-height: 1.25; }
+    .trade-info-row .trade-line { font-size: 12px; font-weight: 700; color: #e2e8f0; white-space: nowrap; }
+    .trade-info-row .trade-line:last-child { text-align: right; }
     /* V32: topo em 3 colunas (Título | Resultado | Menu), centralizado verticalmente, fundo igual ao gráfico, mantém borda 1px */
-    #top-bar { border-bottom: 1px solid #1e293b; background: #0f172a; flex-direction: row; justify-content: space-between; align-items: center; padding: 6px 12px 4px; gap: 8px; }
-    #bottom-bar { border-top: 1px solid #1e293b; }
+    #top-bar { border-bottom: 1px solid #1e293b; background: #0f172a; flex-direction: row; justify-content: space-between; align-items: center; padding: 6px 12px 4px; gap: 8px; overflow: hidden; }
+    #bottom-bar { border-top: 1px solid #1e293b; overflow: hidden; }
     /* V32: título 50% à esquerda, Randu 44px + subtítulo 11px em 1 linha com redução dinâmica */
     .top-title { flex: 0 0 50%; max-width: 50%; display: flex; flex-direction: column; gap: 0; line-height: 1; text-align: left; overflow: hidden; }
     .top-title-main { color: #e2e8f0; font-size: 44px; font-weight: 800; line-height: 1; white-space: nowrap; }
     .top-title-sub { color: #94a3b8; font-size: 11px; font-weight: 600; letter-spacing: .02em; line-height: 1.2; white-space: nowrap; overflow: hidden; }
-    #menu-btn { width: 44px; height: 44px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; font-size: 22px; line-height: 1; cursor: pointer; }
-    #menu-btn:active { background: #334155; }
+    #menu-btn, #menu-btn-side { width: 44px; height: 44px; flex: 0 0 44px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; font-size: 22px; line-height: 1; cursor: pointer; }
+    #menu-btn:active, #menu-btn-side:active { background: #334155; }
     /* Botões de controle - mesmo conjunto no painel lateral e no menu flutuante */
     .ctrl-btn { width: 100%; padding: 12px 10px; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font-family: inherit; }
     .ctrl-btn:active { filter: brightness(1.2); }
@@ -60,16 +77,21 @@
     /* V32: inferior com fundo igual ao gráfico, colado no topo com 2px, só trade-row */
     #bottom-bar.trade-bar { flex-direction: column; justify-content: flex-start; gap: 0; padding: 2px 8px 4px; background: #0f172a; }
 
-    /* Menu flutuante vertical */
+    /* Menu flutuante - mesmo estilo e comportamento no vertical e no horizontal */
     #floating-menu { position: absolute; top: 0; right: 0; height: 100%; width: min(68%, 280px); background: #16213a; border-left: 1px solid #334155; box-shadow: -8px 0 24px rgba(0,0,0,.45); z-index: 50; display: flex; flex-direction: column; gap: 10px; padding: 12px; transition: transform .18s ease; }
-    #floating-menu.hidden { transform: translateX(110%); pointer-events: none; }
+    #floating-menu.hidden { transform: translateX(110%); pointer-events: none; visibility: hidden; }
     #floating-menu .menu-title { color: #e2e8f0; font-size: 13px; font-weight: 700; text-align: center; padding: 4px 0 2px; }
+    /* V35: menu flutuante do horizontal vira cartão abaixo do hambúrguer - não cobre o cabeçalho, hambúrguer continua clicável para fechar */
+    #floating-menu-side { position: absolute; top: 76px; left: 12px; right: 12px; bottom: 12px; width: auto; background: #16213a; border: 1px solid #334155; border-radius: 12px; box-shadow: -8px 0 24px rgba(0,0,0,.45); z-index: 50; display: flex; flex-direction: column; gap: 10px; padding: 12px; transition: transform .18s ease; }
+    #floating-menu-side.hidden { transform: translateX(110%); pointer-events: none; visibility: hidden; }
+    #floating-menu-side .menu-title { color: #e2e8f0; font-size: 13px; font-weight: 700; text-align: center; padding: 4px 0 2px; }
     @media (orientation: landscape) {
       #layout { flex-direction: row; }
       #chart-area { flex: 0 0 80%; width: 80%; height: 100%; }
-      #side-panel { flex: 0 0 20%; width: 20%; height: 100%; display: flex; }
+      #side-panel { flex: 0 0 20%; width: 20%; height: 100%; display: flex; position: relative; }
       #top-bar, #bottom-bar { display: none; }
       #floating-menu { display: none; }
+      #floating-menu-side { display: flex; }
     }
     @media (orientation: portrait) {
       #layout { flex-direction: column; }
@@ -143,7 +165,7 @@
 </head>
 <body>
   <div id="layout">
-    <div id="top-bar" class="faixa"><div class="top-title"><span class="top-title-main">Randu</span><span class="top-title-sub">Price-action Aleatório v32</span></div><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
+    <div id="top-bar" class="faixa"><div class="top-title"><span class="top-title-main">Randu</span><span class="top-title-sub">Price-action Aleatório v36</span></div><div class="trade-info-top"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div><button id="menu-btn" aria-label="Abrir menu">&#9776;</button></div>
     <main id="chart-area"><div id="chart-container"></div><div id="brand-sergio">www.SergioRitter.com</div>
       <div id="floating-menu" class="hidden">
         <div class="menu-title">Controles</div>
@@ -154,19 +176,21 @@
       </div>
     </main>
     <aside id="side-panel">
-      <button class="ctrl-btn" data-action="reset"><span class="ctrl-label">Reiniciar</span><span class="ctrl-value">Reset</span></button>
-      <button class="ctrl-btn" data-action="modo"><span class="ctrl-label">Auto / Manual</span><span class="ctrl-value">Auto</span></button>
-      <button class="ctrl-btn" data-action="timeframe"><span class="ctrl-label">30s / M5</span><span class="ctrl-value">30s</span></button>
-      <button class="ctrl-btn disabled" data-action="sessao" disabled><span class="ctrl-label">ETH / RTH</span><span class="ctrl-value">RTH</span></button>
-      <div class="trade-spacer"></div>
+      <div class="side-header"><div class="top-title"><span class="top-title-main">Randu</span><span class="top-title-sub">Price-action Aleatório v36</span></div><button id="menu-btn-side" aria-label="Abrir menu">&#9776;</button></div>
+      <div class="side-gap"></div>
       <div class="trade-section">
-        <div class="trade-info"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div>
-        <div class="trade-row">
-          <button class="trade-btn-buy" data-trade="buy">Buy Mkt</button>
-          <div class="trade-qty"><button data-trade="qty-minus">-</button><span class="qty-value">1</span><button data-trade="qty-plus">+</button></div>
-          <button class="trade-btn-sell" data-trade="sell">Sell Mkt</button>
-        </div>
+        <div class="trade-qty-row"><div class="trade-qty"><button data-trade="qty-minus">-</button><span class="qty-value">1</span><button data-trade="qty-plus">+</button></div></div>
+        <button class="trade-btn-buy" data-trade="buy">Buy Mkt</button>
+        <button class="trade-btn-sell" data-trade="sell">Sell Mkt</button>
+        <div class="trade-info-row"><div class="trade-line">Open: <span class="open-value">$ 0.00</span></div><div class="trade-line">Closed: <span class="closed-value">$ 0.00</span></div></div>
         <button class="trade-btn-close" data-trade="close">Close</button>
+      </div>
+      <div id="floating-menu-side" class="hidden">
+        <div class="menu-title">Controles</div>
+        <button class="ctrl-btn" data-action="reset"><span class="ctrl-label">Reiniciar</span><span class="ctrl-value">Reset</span></button>
+        <button class="ctrl-btn" data-action="modo"><span class="ctrl-label">Auto / Manual</span><span class="ctrl-value">Auto</span></button>
+        <button class="ctrl-btn" data-action="timeframe"><span class="ctrl-label">30s / M5</span><span class="ctrl-value">30s</span></button>
+        <button class="ctrl-btn disabled" data-action="sessao" disabled><span class="ctrl-label">ETH / RTH</span><span class="ctrl-value">RTH</span></button>
       </div>
     </aside>
     <div id="bottom-bar" class="trade-bar">
@@ -180,18 +204,17 @@
   </div>
   <script>
     window.addEventListener('DOMContentLoaded', () => {
-      /* V32: subtítulo em 1 linha - reduz a fonte dinamicamente se não couber nos 50% do título */
+      /* V32/V33: subtítulo em 1 linha - reduz a fonte dinamicamente se não couber; vale para vertical e lateral */
       const fitTopSubtitle = () => {
-        const sub = document.querySelector('#top-bar .top-title-sub');
-        const titleCol = document.querySelector('#top-bar .top-title');
-        if (!sub || !titleCol) return;
-        let size = 11;
-        sub.style.fontSize = size + 'px';
-        // mede com o elemento sem ellipsis: se o conteúdo estourar, reduz de 0.5px até 8px
-        while (size > 8 && sub.scrollWidth > sub.clientWidth + 1) {
-          size -= 0.5;
+        document.querySelectorAll('.top-title-sub').forEach((sub) => {
+          if (!sub.offsetParent) return; // escondido na outra orientação, pula
+          let size = 11;
           sub.style.fontSize = size + 'px';
-        }
+          while (size > 8 && sub.scrollWidth > sub.clientWidth + 1) {
+            size -= 0.5;
+            sub.style.fontSize = size + 'px';
+          }
+        });
       };
       fitTopSubtitle();
       window.addEventListener('resize', fitTopSubtitle);
@@ -267,7 +290,7 @@
       // Aba inativa pausa, ao voltar retoma do mesmo tick, sem backfill e sem pular para o relógio real.
       const agoraAlinhado = Math.floor(Date.now() / 1000 / INTERVALO_VELA) * INTERVALO_VELA;
       let tempoVela = agoraAlinhado - (INTERVALO_VELA * 99);
-      let ultimoPreco = 1000.0;
+      let ultimoPreco = 100.0;
       const dadosIniciais = [];
       for (let i = 0; i < 99; i++) {
         const vela = simularVelaCompleta(tempoVela, ultimoPreco);
@@ -643,9 +666,10 @@
       // ----- Long-press 500ms, sem mover > 8px -----
       container.addEventListener('pointerdown', (e) => {
         if (e.target.closest('.order-handle, .order-close, .pos-close, .preview-btn')) return;
-        // Menu flutuante aberto (vertical): primeiro clique fora fecha o menu, não avança candle nem abre prévia
+        // Menu flutuante aberto (vertical ou horizontal): primeiro clique fora fecha o menu, não avança candle nem abre prévia
         const fm = document.getElementById('floating-menu');
-        if (fm && !fm.classList.contains('hidden')) { fm.classList.add('hidden'); return; }
+        const fmSide = document.getElementById('floating-menu-side');
+        if ((fm && !fm.classList.contains('hidden')) || (fmSide && !fmSide.classList.contains('hidden'))) { fecharMenu(); return; }
         // Se já tem prévia, clicar em outro lugar cancela a prévia
         if (preview) { hidePreview(); return; }
         longPressFired = false;
@@ -874,6 +898,8 @@
       function fecharMenu() {
         const fm = document.getElementById('floating-menu');
         if (fm) fm.classList.add('hidden');
+        const fmSide = document.getElementById('floating-menu-side');
+        if (fmSide) fmSide.classList.add('hidden');
       }
       function onAcaoControle(acao) {
         if (acao === 'reset') { location.reload(); return; }
@@ -917,12 +943,25 @@
         menuBtn.addEventListener('click', (e) => { e.stopPropagation(); floatingMenu.classList.toggle('hidden'); });
         floatingMenu.addEventListener('click', (e) => e.stopPropagation());
       }
+      /* V33/V35: botão do painel lateral abre o menu abaixo do hambúrguer - clicar de novo fecha */
+      const menuBtnSide = document.getElementById('menu-btn-side');
+      const floatingMenuSide = document.getElementById('floating-menu-side');
+      if (menuBtnSide && floatingMenuSide) {
+        menuBtnSide.addEventListener('click', (e) => { e.stopPropagation(); floatingMenuSide.classList.toggle('hidden'); });
+        floatingMenuSide.addEventListener('click', (e) => e.stopPropagation());
+        /* Clicar no painel fora do menu fecha o menu lateral */
+        const sidePanel = document.getElementById('side-panel');
+        if (sidePanel) {
+          sidePanel.addEventListener('click', (e) => {
+            if (floatingMenuSide.classList.contains('hidden')) return;
+            if (e.target.closest('#floating-menu-side, #menu-btn-side')) return;
+            floatingMenuSide.classList.add('hidden');
+          });
+        }
+      }
       atualizarBotoes();
 
       // ===== Simulação em tempo real - V25: tempo simulado em 30s e M5 =====
-      // Início = relógio real (30s) ou início da sessão (M5). Depois disso o tempo
-      // avança só por contagem de ticks: 30 ticks = 1 candle. Aba inativa pausa
-      // (document.hidden), ao voltar retoma do mesmo tick. Sem backfill.
       setInterval(() => {
         if (modo === 'manual') return; // Manual: parado, só avança no clique
         if (document.hidden) return; // Pausa, retoma depois - igual ao MT
